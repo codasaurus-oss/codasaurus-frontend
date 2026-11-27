@@ -275,6 +275,7 @@ describe("users", () => {
     fireEvent.change(await screen.findByLabelText("Email (optional)"), {
       target: { value: "new@example.com" },
     })
+    fireEvent.click(screen.getByRole("checkbox", { name: "Dismiss findings" }))
     fireEvent.click(screen.getByRole("button", { name: "Create link" }))
 
     const url = await screen.findByLabelText("Invite URL")
@@ -290,7 +291,7 @@ describe("users", () => {
       expect(JSON.parse(String(post?.[1]?.body))).toEqual({
         email: "new@example.com",
         role: "viewer",
-        capabilities: [],
+        capabilities: ["reviews:write"],
       })
     })
   })

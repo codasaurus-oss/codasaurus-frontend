@@ -48,7 +48,8 @@ function ReposRoute() {
   const [syncing, setSyncing] = useState(false)
   const [actionError, setActionError] = useState<unknown>(null)
 
-  const canMaintain = can(user?.role, "maintain")
+  const canSync = can(user?.role, "maintain")
+  const canMaintain = canSync || user?.capabilities?.includes("repos:write") === true
   const installUrl = setup.data?.github_install_url
 
   const visibleRepos = useMemo(() => {
@@ -126,7 +127,7 @@ function ReposRoute() {
         title="Repositories"
         description="Repositories connected through the GitHub App."
         actions={
-          hasRepos && canMaintain ? (
+          hasRepos && canSync ? (
             <Button
               variant="outline"
               onClick={() => void syncRepos()}
@@ -157,10 +158,10 @@ function ReposRoute() {
               install the app to connect one.
             </EmptyDescription>
           </EmptyHeader>
-          {canMaintain || installUrl ? (
+          {canSync || installUrl ? (
             <EmptyContent>
               <div className="flex flex-wrap items-center justify-center gap-2">
-                {canMaintain ? (
+                {canSync ? (
                   <Button
                     variant="outline"
                     onClick={() => void syncRepos()}

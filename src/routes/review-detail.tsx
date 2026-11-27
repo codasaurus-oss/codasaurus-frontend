@@ -177,7 +177,8 @@ function ReviewDetailRoute() {
 
   const { review, summary } = reviewQuery.data
   const repoName = review.repo_full_name || review.repo_name || "—"
-  const canDismiss = can(user?.role, "maintain")
+  const canDismiss =
+    can(user?.role, "maintain") || user?.capabilities?.includes("reviews:write") === true
 
   return (
     <div className="flex flex-col gap-4">

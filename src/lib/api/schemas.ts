@@ -16,6 +16,7 @@ const userInfoSchema = z
     role: normalizedRoleSchema,
     auth_provider: z.string().nullish(),
     is_bootstrap: z.boolean().default(false),
+    capabilities: z.array(z.string()).optional(),
   })
   .passthrough()
 
