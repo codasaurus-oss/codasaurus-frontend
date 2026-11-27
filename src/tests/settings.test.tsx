@@ -126,7 +126,6 @@ const ALLOWED_KEYS = [
   "oidc_redirect_uri",
   "oidc_scopes",
   "oidc_allow_open_join",
-  "oidc_allow_unverified_email",
   "oidc_allow_public_client",
 ]
 
@@ -169,6 +168,7 @@ async function renderedSettingKeys() {
 function stubApi(
   options: {
     role?: string
+    isOperator?: boolean
     settings?: Record<string, unknown>
     deleteStatus?: number
   } = {}
@@ -186,7 +186,7 @@ function stubApi(
             email: `${role}@example.com`,
             role,
             auth_provider: "local",
-            is_bootstrap: false,
+            is_bootstrap: options.isOperator ?? role === "owner",
           },
         })
       )
@@ -279,6 +279,14 @@ afterEach(() => {
 })
 
 describe("settings", () => {
+  it("keeps instance identity settings out of the organization owner's navigation", async () => {
+    stubApi({ role: "owner", isOperator: false })
+    renderSettings()
+
+    expect(await screen.findByRole("tab", { name: "General" })).toBeInTheDocument()
+    expect(screen.queryByRole("tab", { name: "OIDC" })).toBeNull()
+  })
+
   it("parses the flat map and renders grouped values", async () => {
     expect(
       settingsMapSchema.parse({

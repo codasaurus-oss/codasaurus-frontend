@@ -110,7 +110,6 @@ const TABS: Record<TabId, TabMeta> = {
       ["oidc_redirect_uri", "Redirect URI"],
       ["oidc_scopes", "Scopes"],
       ["oidc_allow_open_join", "Allow open join"],
-      ["oidc_allow_unverified_email", "Allow unverified email"],
       ["oidc_allow_public_client", "Allow public client"],
     ],
   },
@@ -705,11 +704,12 @@ function TabBody({
   )
 }
 
-function SettingsConsole() {
+function SettingsConsole({ isOperator }: { isOperator: boolean }) {
   const queryClient = useQueryClient()
   const settings = useQuery(settingsQueryOptions)
   const mcpServers = useQuery(mcpServersQueryOptions)
   const [tab, setTab] = useState<TabId>("general")
+  const tabs = isOperator ? TAB_IDS : TAB_IDS.filter((id) => id !== "oidc")
   const [restartKeys, setRestartKeys] = useState<string[]>([])
   const [tests, setTests] = useState<Record<string, TestState>>({})
   const [clearing, setClearing] = useState<ClearTarget | null>(null)
@@ -817,13 +817,13 @@ function SettingsConsole() {
 
       <Tabs value={tab} onValueChange={(value) => setTab(value as TabId)}>
         <TabsList>
-          {TAB_IDS.map((id) => (
+          {tabs.map((id) => (
             <TabsTrigger key={id} value={id}>
               {TABS[id].label}
             </TabsTrigger>
           ))}
         </TabsList>
-        {TAB_IDS.map((id) => (
+        {tabs.map((id) => (
           <TabsContent key={id} value={id}>
             <TabBody
               tab={id}
@@ -868,7 +868,8 @@ function SettingsRoute() {
   if (!can(user?.role, "owner")) {
     return <ErrorState error={FORBIDDEN} />
   }
-  return <SettingsConsole />
+  const isOperator = user?.is_bootstrap === true
+  return <SettingsConsole key={isOperator ? "operator" : "owner"} isOperator={isOperator} />
 }
 
 export default SettingsRoute
