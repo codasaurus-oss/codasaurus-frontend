@@ -99,11 +99,12 @@ function ReposRoute() {
     try {
       await apiFetch(`/api/repos/${repo.id}`, {
         method: "PUT",
-        body: JSON.stringify({ config_json: repo.config_json ?? "", active }),
+        body: JSON.stringify({ active }),
       })
       toast.success(active ? "Repository enabled" : "Repository paused")
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: queryKeys.repos }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.repo(repo.id) }),
         queryClient.invalidateQueries({ queryKey: queryKeys.stats }),
       ])
     } catch (caught) {

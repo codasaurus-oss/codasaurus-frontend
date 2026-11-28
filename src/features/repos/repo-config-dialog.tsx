@@ -80,7 +80,7 @@ function RepoEditor({
 }: {
   repo: Repo
   active: boolean
-  onActiveChange: (active: boolean) => void
+  onActiveChange: (active: boolean | null) => void
   onDeleted: () => void
 }) {
   const queryClient = useQueryClient()
@@ -96,9 +96,14 @@ function RepoEditor({
     () => checkConfig(configText),
     [configText]
   )
+  const configChanged = configText !== (repo.config_json ?? "")
+  const activeChanged = active !== repo.active
+  const updatedBranch = branch.trim()
+  const branchChanged = updatedBranch !== "" && updatedBranch !== repo.default_branch
+  const hasChanges = configChanged || activeChanged || branchChanged
 
   async function save() {
-    if (configError) {
+    if (configError || !hasChanges) {
       return
     }
     setSaving(true)
@@ -107,16 +112,18 @@ function RepoEditor({
       await apiFetch(`/api/repos/${repo.id}`, {
         method: "PUT",
         body: JSON.stringify({
-          config_json: configText,
-          active,
-          default_branch: branch.trim() ? branch.trim() : null,
+          config_json: configChanged ? configText : undefined,
+          active: activeChanged ? active : undefined,
+          default_branch: branchChanged ? updatedBranch : undefined,
         }),
       })
       toast.success("Repository updated")
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: queryKeys.repos }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.repo(repo.id) }),
         queryClient.invalidateQueries({ queryKey: queryKeys.stats }),
       ])
+      onActiveChange(null)
     } catch (caught) {
       setSaveError(caught)
     } finally {
@@ -167,8 +174,8 @@ function RepoEditor({
               onChange={(event) => setBranch(event.target.value)}
             />
             <span className="text-xs text-muted-foreground">
-              Used as the base branch for reviews. GitHub sync will not
-              overwrite this value.
+              Displayed as the repository’s main branch. Pull request reviews
+              use the base branch selected on GitHub.
             </span>
           </div>
           <p className="text-xs text-muted-foreground">
@@ -223,7 +230,7 @@ function RepoEditor({
       <SheetFooter>
         <Button
           onClick={() => void save()}
-          disabled={saving || Boolean(configError)}
+          disabled={saving || Boolean(configError) || !hasChanges}
         >
           {saving ? "Saving…" : "Save changes"}
         </Button>

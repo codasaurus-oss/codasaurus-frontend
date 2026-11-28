@@ -192,7 +192,6 @@ describe("repositories", () => {
       expect(put).toBeDefined()
       expect(JSON.parse(String(put?.[1]?.body))).toEqual({
         active: true,
-        config_json: '{"max_findings":10}',
       })
     })
   })
@@ -259,8 +258,6 @@ describe("repositories", () => {
       expect(put).toBeDefined()
       expect(JSON.parse(String(put?.[1]?.body))).toEqual({
         config_json: pretty,
-        active: true,
-        default_branch: "main",
       })
     })
   })
