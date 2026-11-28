@@ -386,6 +386,15 @@ describe("review detail", () => {
     ).toBeInTheDocument()
   })
 
+  it("shows the recorded policy revision for a historical review", async () => {
+    const revision = "a1b2c3d4".repeat(8)
+    stubApi({ detail: detail("passed", { policy_revision: revision }) })
+    renderDetail()
+
+    const displayed = await screen.findByTitle(revision)
+    expect(displayed).toHaveTextContent(revision.slice(0, 12))
+  })
+
   it("renders a malformed summary_json without crashing", async () => {
     stubApi({ detail: detail("passed", { summary_json: "{not json" }) })
     renderDetail()

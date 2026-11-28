@@ -196,6 +196,7 @@ const reviewSchema = z
     pr_base_branch: z.string().nullable(),
     pr_head_branch: z.string().nullable(),
     pr_head_sha: z.string().nullable(),
+    policy_revision: z.string().nullish(),
     status: z.string(),
     summary_json: summaryJsonSchema,
     started_at: timestamp.nullable(),

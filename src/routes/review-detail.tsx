@@ -200,6 +200,14 @@ function ReviewDetailRoute() {
               {review.pr_head_sha ? (
                 <code className="font-mono text-xs">{review.pr_head_sha}</code>
               ) : null}
+              {review.policy_revision ? (
+                <span>
+                  Policy{" "}
+                  <code className="font-mono text-xs" title={review.policy_revision}>
+                    {review.policy_revision.slice(0, 12)}
+                  </code>
+                </span>
+              ) : null}
               <StatusBadge
                 label={review.status}
                 tone={reviewStatusTone(review.status)}
