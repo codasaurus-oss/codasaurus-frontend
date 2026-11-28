@@ -205,6 +205,7 @@ function SettingField({ settingKey, label, value, onSaved }: SettingFieldProps) 
 
   const unchanged = control === "password" ? draft === "" : draft === (value ?? "")
   const options = SELECT_OPTIONS[settingKey]
+  const isReviewProfile = settingKey === "review_strictness"
 
   return (
     <Field>
@@ -214,13 +215,14 @@ function SettingField({ settingKey, label, value, onSaved }: SettingFieldProps) 
       </FieldTitle>
       {control === "select" && options ? (
         <Select
-          value={draft === "" ? null : draft}
-          onValueChange={(next) => setDraft(next === null ? "" : String(next))}
+          value={draft || (isReviewProfile ? "inherit" : null)}
+          onValueChange={(next) => setDraft(next === null || next === "inherit" ? "" : String(next))}
         >
           <SelectTrigger id={id} aria-label={label} className="w-full sm:w-64">
             <SelectValue placeholder="Not set" />
           </SelectTrigger>
           <SelectContent className="w-full sm:w-64">
+            {isReviewProfile ? <SelectItem value="inherit">Use deployment default</SelectItem> : null}
             {options.map((option) => (
               <SelectItem key={option} value={option}>
                 {option}

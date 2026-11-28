@@ -70,8 +70,7 @@ function jsonResponse(body: unknown, status = 200) {
   })
 }
 
-// Copied verbatim from ALLOWED_KEYS in codasaurus/src/api/settings.rs; the
-// console must render each of these exactly once and nothing writable besides.
+// These are the writable settings rendered by the console.
 const ALLOWED_KEYS = [
   "llm_daily_budget_usd",
   "public_url",
@@ -444,6 +443,23 @@ describe("settings", () => {
       expect(String(put?.[0])).toBe("/api/settings/metrics_token")
       expect(JSON.parse(String(put?.[1]?.body))).toEqual({ value: "" })
     })
+  })
+
+  it("clears the organization review profile when deployment inheritance is selected", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(jsonResponse({ status: "ok", key: "review_strictness" }))
+    vi.stubGlobal("fetch", fetchMock)
+    render(<SettingField settingKey="review_strictness" label="Review strictness" value="strict" onSaved={vi.fn()} />)
+
+    fireEvent.mouseDown(screen.getByRole("combobox", { name: "Review strictness" }))
+    const inherited = await screen.findByRole("option", { name: "Use deployment default" })
+    fireEvent.pointerDown(inherited)
+    fireEvent.click(inherited)
+    fireEvent.click(screen.getByRole("button", { name: "Save Review strictness" }))
+
+    await waitFor(() => expect(fetchMock).toHaveBeenCalled())
+    const [url, request] = fetchMock.mock.calls[0]!
+    expect(url).toBe("/api/settings/review_strictness")
+    expect(JSON.parse(String(request.body))).toEqual({ value: "" })
   })
 
   it("keeps a restart alert visible across tabs", async () => {

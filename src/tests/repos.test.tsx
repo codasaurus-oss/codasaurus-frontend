@@ -94,7 +94,7 @@ function stubApi(
       )
     }
     if (url === `/api/repos/${repo.id}` && method === "GET") {
-      return Promise.resolve(jsonResponse(repo))
+      return Promise.resolve(jsonResponse(rows[0] ?? repo))
     }
     if (
       url === `/api/repos/${repo.id}` &&
@@ -174,6 +174,39 @@ describe("repositories", () => {
     expect(
       screen.getByRole("button", { name: "Delete repository" })
     ).toBeInTheDocument()
+  })
+
+  it("shows the effective policy and inheritance sources to a viewer", async () => {
+    stubApi({
+      role: "viewer",
+      repos: [{
+        ...repo,
+        effective_policy: {
+          policy: {
+            version: 1,
+            strictness: "strict",
+            severity_floor: "warning",
+            quality_gate: { block_on_fail: false, conditions: [] },
+            llm_enabled: false,
+            offline: true,
+          },
+          sources: {
+            strictness: "organization_defaults",
+            quality_gate_conditions: "deployment_defaults",
+            quality_gate_enforcement: "repository",
+          },
+        },
+      }],
+    })
+    renderRepos()
+    fireEvent.click(await screen.findByRole("button", { name: "View acme/web" }))
+    fireEvent.click(await screen.findByText("Effective review policy"))
+
+    expect(screen.getByText("Organization defaults")).toBeVisible()
+    expect(screen.getByText("Repository override")).toBeVisible()
+    expect(screen.getByText("Deployment defaults")).toBeVisible()
+    expect(screen.getByText("Advisory")).toBeVisible()
+    expect(screen.getByText("Offline")).toBeVisible()
   })
 
   it("enables a paused repository directly from the table", async () => {

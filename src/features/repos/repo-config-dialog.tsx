@@ -72,6 +72,44 @@ function Detail({ label, children }: { label: string; children: ReactNode }) {
   )
 }
 
+const policySourceLabel = {
+  deployment_defaults: "Deployment defaults",
+  organization_defaults: "Organization defaults",
+  repository: "Repository override",
+}
+
+function EffectivePolicy({ preview }: { preview: NonNullable<Repo["effective_policy"]> }) {
+  const { policy, sources } = preview
+  const conditionCount = policy.quality_gate.conditions.length
+
+  return (
+    <details className="mx-4 rounded-md border px-3 py-2 text-sm">
+      <summary className="cursor-pointer font-medium">Effective review policy</summary>
+      <dl className="mt-2 grid grid-cols-[1fr_auto] gap-x-3 gap-y-2">
+        <dt>Review profile</dt>
+        <dd className="text-right">
+          <span className="capitalize">{policy.strictness}</span>
+          <small className="block text-muted-foreground">{policySourceLabel[sources.strictness]}</small>
+        </dd>
+        <dt>Minimum severity</dt>
+        <dd className="text-right capitalize">{policy.severity_floor}</dd>
+        <dt>Quality gate</dt>
+        <dd className="text-right">
+          {policy.quality_gate.block_on_fail ? "Blocking" : "Advisory"}
+          <small className="block text-muted-foreground">{policySourceLabel[sources.quality_gate_enforcement]}</small>
+        </dd>
+        <dt>Gate rules</dt>
+        <dd className="text-right">
+          {conditionCount}
+          <small className="block text-muted-foreground">{policySourceLabel[sources.quality_gate_conditions]}</small>
+        </dd>
+        <dt>AI reviews</dt>
+        <dd className="text-right">{policy.offline ? "Offline" : policy.llm_enabled ? "Allowed" : "Disabled"}</dd>
+      </dl>
+    </details>
+  )
+}
+
 function RepoEditor({
   repo,
   active,
@@ -309,6 +347,8 @@ function RepoConfigDialog({
               <Detail label="Installation">{repo.installation_id}</Detail>
               <Detail label="Updated">{formatWhen(repo.updated_at)}</Detail>
             </div>
+
+            {repo.effective_policy ? <EffectivePolicy preview={repo.effective_policy} /> : null}
 
             {canEdit ? (
               <RepoEditor

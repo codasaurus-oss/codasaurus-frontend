@@ -153,6 +153,28 @@ const oidcStatusSchema = z
   })
   .passthrough()
 
+const policySourceSchema = z.enum(["deployment_defaults", "organization_defaults", "repository"])
+
+const effectiveReviewPolicySchema = z.object({
+  organization_revision: z.number().int().positive().nullable().optional(),
+  policy: z.object({
+    version: z.literal(1),
+    strictness: z.enum(["lenient", "balanced", "strict", "nitpick"]),
+    severity_floor: z.enum(["info", "warning", "blocking"]),
+    quality_gate: z.object({
+      block_on_fail: z.boolean(),
+      conditions: z.array(z.unknown()),
+    }),
+    llm_enabled: z.boolean(),
+    offline: z.boolean(),
+  }),
+  sources: z.object({
+    strictness: policySourceSchema,
+    quality_gate_conditions: policySourceSchema,
+    quality_gate_enforcement: policySourceSchema,
+  }),
+})
+
 const repoSchema = z
   .object({
     id: z.number(),
@@ -166,6 +188,7 @@ const repoSchema = z
     private: z.boolean(),
     active: z.boolean(),
     config_json: z.string().nullable(),
+    effective_policy: effectiveReviewPolicySchema.optional(),
     created_at: timestamp,
     updated_at: timestamp,
   })
