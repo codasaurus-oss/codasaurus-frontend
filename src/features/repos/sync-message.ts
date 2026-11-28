@@ -11,6 +11,8 @@ export function syncMessage({ synced, reason }: SyncResult) {
       return "Could not access a GitHub installation. Check whether the installation is suspended or requires organization approval."
     case "partial_sync":
       return `${syncedLabel}. Some GitHub installations or pages were unavailable.`
+    case "repository_conflict":
+      return `${syncedLabel}. Some repositories conflict with an existing GitHub connection. Review their names and installations before retrying.`
     default:
       return synced === 0
         ? "No repositories were found. Install the GitHub App to connect one."

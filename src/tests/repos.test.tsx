@@ -342,6 +342,16 @@ describe("repositories", () => {
     ))
   })
 
+  it("reports a GitHub repository identity conflict without claiming a complete sync", async () => {
+    stubApi({ role: "maintainer", syncReason: "repository_conflict" })
+    renderRepos()
+
+    fireEvent.click(await screen.findByRole("button", { name: "Sync repos" }))
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(
+      expect.stringContaining("conflict with an existing GitHub connection"),
+    ))
+  })
+
   it("invalidates repos and stats after a sync", async () => {
     const fetchMock = stubApi({ role: "maintainer" })
     const client = renderRepos()

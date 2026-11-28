@@ -73,7 +73,7 @@ function ReposRoute() {
         { method: "POST", timeoutMs: 120_000 },
         syncResultSchema
       )
-      if (result.reason === "installations_unavailable" || result.reason === "partial_sync") {
+      if (result.reason === "installations_unavailable" || result.reason === "partial_sync" || result.reason === "repository_conflict") {
         toast.error(syncMessage(result))
       } else {
         toast.success(syncMessage(result))
