@@ -28,6 +28,7 @@ import {
 } from "@/components/ui/table"
 import { RepoConfigDialog } from "@/features/repos/repo-config-dialog"
 import { RepositoryStatus } from "@/features/repos/repository-status"
+import { syncMessage } from "@/features/repos/sync-message"
 import { apiFetch } from "@/lib/api/client"
 import {
   queryKeys,
@@ -72,16 +73,10 @@ function ReposRoute() {
         { method: "POST", timeoutMs: 120_000 },
         syncResultSchema
       )
-      if (result.synced === 0) {
-        toast.success(
-          "No repositories were found. Install the GitHub App to connect one."
-        )
+      if (result.reason === "installations_unavailable" || result.reason === "partial_sync") {
+        toast.error(syncMessage(result))
       } else {
-        toast.success(
-          `Synced ${result.synced} ${
-            result.synced === 1 ? "repository" : "repositories"
-          }`
-        )
+        toast.success(syncMessage(result))
       }
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: queryKeys.repos }),

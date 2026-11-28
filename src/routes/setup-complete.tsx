@@ -14,6 +14,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card"
+import { syncMessage } from "@/features/repos/sync-message"
 import { setupStatusQueryOptions } from "@/lib/api/queries"
 import { apiFetch } from "@/lib/api/client"
 import { syncResultSchema } from "@/lib/api/schemas"
@@ -37,11 +38,7 @@ function SetupCompleteRoute() {
         { method: "POST" },
         syncResultSchema
       )
-      setMessage(
-        `Synced ${result.synced} ${
-          result.synced === 1 ? "repository" : "repositories"
-        }`
-      )
+      setMessage(syncMessage(result))
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Could not sync repos.")
     } finally {

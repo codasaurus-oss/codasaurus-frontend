@@ -155,7 +155,8 @@ function GithubStep({
               aria-invalid={invalidOrg}
             />
             <FieldDescription>
-              Leave blank to create the app on your personal account.
+              Enter the organization that owns the repositories you want to review.
+              Leave blank for repositories on your personal account.
               {invalidOrg ? " Enter a valid GitHub organization login." : ""}
             </FieldDescription>
           </Field>

@@ -132,6 +132,7 @@ const syncResultSchema = z
   .object({
     status: z.string(),
     synced: z.number(),
+    reason: z.enum(["no_installations", "no_repositories", "installations_unavailable", "partial_sync"]).nullish(),
   })
   .passthrough()
 

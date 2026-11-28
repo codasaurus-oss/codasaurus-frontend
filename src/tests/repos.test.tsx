@@ -49,6 +49,7 @@ function stubApi(
     installUrl?: string | null
     syncStatus?: number
     synced?: number
+    syncReason?: string
   } = {}
 ) {
   const rows = options.repos ?? [repo]
@@ -90,7 +91,7 @@ function stubApi(
         )
       }
       return Promise.resolve(
-        jsonResponse({ status: "ok", synced: options.synced ?? 1 })
+        jsonResponse({ status: "ok", synced: options.synced ?? 1, reason: options.syncReason })
       )
     }
     if (url === `/api/repos/${repo.id}` && method === "GET") {
@@ -329,6 +330,16 @@ describe("repositories", () => {
         "No repositories were found. Install the GitHub App to connect one."
       )
     })
+  })
+
+  it("explains repository selection when an installed app returns no repositories", async () => {
+    stubApi({ role: "maintainer", repos: [], synced: 0, syncReason: "no_repositories" })
+    renderRepos()
+
+    fireEvent.click(await screen.findByRole("button", { name: "Sync repos" }))
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith(
+      expect.stringContaining("Check the repository selection on GitHub"),
+    ))
   })
 
   it("invalidates repos and stats after a sync", async () => {
