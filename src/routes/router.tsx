@@ -70,7 +70,7 @@ function RootRedirect() {
   if (setup.isPending) {
     return <PageLoading />
   }
-  if (setup.data && !setup.data.complete) {
+  if (setup.data && !setup.data.admin) {
     return <Navigate to="/setup" replace />
   }
   return (
@@ -95,7 +95,7 @@ function RequireAuth() {
   if (setup.isPending) {
     return <PageLoading />
   }
-  if (setup.data && !setup.data.complete) {
+  if (setup.data && !setup.data.admin) {
     return <Navigate to="/setup" replace />
   }
   if (status === "anonymous") {

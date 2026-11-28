@@ -77,16 +77,15 @@ async function chooseOption(trigger: string, option: string) {
 function renderSetup(client: QueryClient) {
   render(
     <QueryClientProvider client={client}>
-      <MemoryRouter initialEntries={["/setup"]}>
-        <Routes>
-          <Route path="/setup" element={<SetupRoute />} />
-          <Route
-            path="/setup/complete"
-            element={<div>setup complete destination</div>}
-          />
-          <Route path="/app/dashboard" element={<div>dashboard destination</div>} />
-        </Routes>
-      </MemoryRouter>
+      <AuthProvider>
+        <MemoryRouter initialEntries={["/setup"]}>
+          <Routes>
+            <Route path="/setup" element={<SetupRoute />} />
+            <Route path="/setup/complete" element={<div>setup complete destination</div>} />
+            <Route path="/app/dashboard" element={<div>dashboard destination</div>} />
+          </Routes>
+        </MemoryRouter>
+      </AuthProvider>
     </QueryClientProvider>
   )
 }
@@ -544,7 +543,7 @@ describe("setup wizard", () => {
     expect(await screen.findByText("Setup is locked")).toBeInTheDocument()
     expect(screen.getByRole("link", { name: "Sign in" })).toHaveAttribute(
       "href",
-      "#/login"
+      "/login"
     )
     expect(screen.queryByText("First-run setup")).toBeNull()
   })

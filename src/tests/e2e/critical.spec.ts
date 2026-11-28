@@ -101,47 +101,59 @@ async function mockApi(
   await page.route("**/health", (route) => route.fulfill({ json: health }))
 }
 
-test("sign-in stores the session cookie and opens the dashboard", async ({
-  page,
-  context,
-}) => {
-  let signedIn = false
-  await mockApi(page, (method, path) => {
-    if (path === "/api/auth/login" && method === "POST") {
-      signedIn = true
-      return {
-        body: { user: owner },
-        headers: {
-          "set-cookie":
-            "codasaurus_session=e2e-session; Path=/; HttpOnly; SameSite=Lax",
-        },
+const signInScenarios = [
+  { complete: true, name: "sign-in stores the session cookie and opens the dashboard" },
+  { complete: false, name: "an owner can sign in and recover incomplete setup from Settings" },
+]
+for (const { complete, name } of signInScenarios) {
+  test(name, async ({ page, context }) => {
+    let signedIn = false
+    await mockApi(page, (method, path) => {
+      if (path === "/api/auth/login" && method === "POST") {
+        signedIn = true
+        return {
+          body: { user: owner },
+          headers: {
+            "set-cookie":
+              "codasaurus_session=e2e-session; Path=/; HttpOnly; SameSite=Lax",
+          },
+        }
       }
+      if (path === "/api/auth/me") {
+        return { body: signedIn ? authenticated : anonymous }
+      }
+      if (path === "/api/setup/status") {
+        return { body: { ...setupComplete, complete, github: complete } }
+      }
+      if (path === "/api/settings") {
+        return { body: {} }
+      }
+      if (path === "/api/stats") {
+        return { body: stats }
+      }
+      return null
+    })
+
+    await page.goto(complete ? "/#/login" : "/#/setup")
+    if (!complete) {
+      await page.getByRole("link", { name: "Sign in" }).click()
     }
-    if (path === "/api/auth/me") {
-      return { body: signedIn ? authenticated : anonymous }
+    await expect(page).toHaveURL(/#\/login/)
+
+    await page.getByLabel("Email").fill("owner@example.com")
+    await page.getByLabel("Password").fill("correct-horse-battery")
+    await page.getByRole("button", { name: "Sign in" }).click()
+
+    await expect(page).toHaveURL(complete ? /#\/app\/dashboard/ : /#\/app\/settings/)
+    if (!complete) {
+      await expect(page.getByRole("heading", { name: "Settings" })).toBeVisible()
     }
-    if (path === "/api/setup/status") {
-      return { body: setupComplete }
-    }
-    if (path === "/api/stats") {
-      return { body: stats }
-    }
-    return null
+    const cookie = (await context.cookies()).find(
+      (item) => item.name === "codasaurus_session"
+    )
+    expect(cookie?.value).toBe("e2e-session")
   })
-
-  await page.goto("/#/login")
-  await expect(page).toHaveURL(/#\/login/)
-
-  await page.getByLabel("Email").fill("owner@example.com")
-  await page.getByLabel("Password").fill("correct-horse-battery")
-  await page.getByRole("button", { name: "Sign in" }).click()
-
-  await expect(page).toHaveURL(/#\/app\/dashboard/)
-  const cookie = (await context.cookies()).find(
-    (item) => item.name === "codasaurus_session"
-  )
-  expect(cookie?.value).toBe("e2e-session")
-})
+}
 
 test("accepting an invite signs the user in and opens the dashboard", async ({
   page,

@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { useEffect, useState } from "react"
-import { Navigate, useNavigate } from "react-router"
+import { Link, Navigate, useNavigate } from "react-router"
 
 import { ErrorState } from "@/components/common/error-state"
 import { LoadingState } from "@/components/common/loading-state"
@@ -32,10 +32,13 @@ import {
 } from "@/features/setup/steps"
 import { queryKeys, setupStatusQueryOptions } from "@/lib/api/queries"
 import type { SetupStatus } from "@/lib/api/schemas"
+import { useAuth } from "@/lib/auth/auth-context"
+import { can } from "@/lib/auth/roles"
 
 function SetupRoute() {
   const client = useQueryClient()
   const navigate = useNavigate()
+  const { status: authStatus, user } = useAuth()
   const setup = useQuery(setupStatusQueryOptions)
   const [selected, setSelected] = useState<SetupStepId | null>(null)
   const [finishing, setFinishing] = useState(false)
@@ -75,12 +78,16 @@ function SetupRoute() {
   if (status.complete && !finishing) {
     return <Navigate to="/app/dashboard" replace />
   }
-  // Creating the owner closes the public bootstrap window.  A partially
-  // configured instance must therefore be resumed from an authenticated
-  // session. Keep this page useful for a direct visit, but do not mount a
-  // protected step: otherwise the first request would surface a misleading
-  // 401 (for example, "Could not load providers") inside the wizard.
+  // Creating the owner closes public bootstrap. Resume through the signed-in app.
   if (status.admin) {
+    if (authStatus === "authenticated") {
+      return (
+        <Navigate
+          to={can(user?.role, "owner") ? "/app/settings" : "/app/dashboard"}
+          replace
+        />
+      )
+    }
     return (
       <div className="flex min-h-svh items-center justify-center p-6">
         <Card className="w-full max-w-xl">
@@ -92,7 +99,9 @@ function SetupRoute() {
             </CardDescription>
           </CardHeader>
           <CardFooter>
-            <Button render={<a href="#/login" />}>Sign in</Button>
+            <Button render={<Link to="/login" state={{ from: "/setup" }} />}>
+              Sign in
+            </Button>
           </CardFooter>
         </Card>
       </div>
