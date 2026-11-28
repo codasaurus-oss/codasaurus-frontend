@@ -31,6 +31,8 @@ import { queryKeys, repoQueryOptions } from "@/lib/api/queries"
 import type { Repo } from "@/lib/api/schemas"
 import { formatWhen } from "@/lib/format"
 
+import { RepositoryStatus } from "./repository-status"
+
 type RepoConfigDialogProps = {
   repoId: number
   canEdit: boolean
@@ -295,9 +297,7 @@ function RepoConfigDialog({
                 </Badge>
               </Detail>
               <Detail label="Status">
-                <Badge variant={effectiveActive ? "default" : "outline"}>
-                  {effectiveActive ? "Active" : "Paused"}
-                </Badge>
+                <RepositoryStatus active={effectiveActive} installation={repo.installation_status} />
               </Detail>
               <Detail label="Installation">{repo.installation_id}</Detail>
               <Detail label="Updated">{formatWhen(repo.updated_at)}</Detail>

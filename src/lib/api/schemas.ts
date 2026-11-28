@@ -162,6 +162,7 @@ const repoSchema = z
     name: z.string(),
     default_branch: z.string().nullable(),
     installation_id: z.number(),
+    installation_status: z.enum(["active", "suspended", "removed"]).optional(),
     private: z.boolean(),
     active: z.boolean(),
     config_json: z.string().nullable(),

@@ -27,6 +27,7 @@ import {
   TableRow,
 } from "@/components/ui/table"
 import { RepoConfigDialog } from "@/features/repos/repo-config-dialog"
+import { RepositoryStatus } from "@/features/repos/repository-status"
 import { apiFetch } from "@/lib/api/client"
 import {
   queryKeys,
@@ -227,9 +228,7 @@ function ReposRoute() {
                       </Badge>
                     </TableCell>
                     <TableCell>
-                      <Badge variant={repo.active ? "default" : "outline"}>
-                        {repo.active ? "Active" : "Paused"}
-                      </Badge>
+                      <RepositoryStatus active={repo.active} installation={repo.installation_status} />
                     </TableCell>
                     <TableCell className="text-muted-foreground">
                       {formatWhen(repo.updated_at)}

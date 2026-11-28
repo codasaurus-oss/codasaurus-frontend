@@ -133,6 +133,12 @@ afterEach(() => {
 })
 
 describe("repositories", () => {
+  it("distinguishes GitHub suspension from a repository that was paused locally", async () => {
+    stubApi({ repos: [{ ...repo, installation_status: "suspended" }] })
+    renderRepos()
+    expect(await screen.findByText("Suspended by GitHub")).toBeInTheDocument()
+  })
+
   it("hides sync, edit and delete controls from a viewer", async () => {
     stubApi({ role: "viewer" })
     renderRepos()

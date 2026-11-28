@@ -41,6 +41,7 @@ function GithubStep({
   onSaved,
 }: GithubStepProps) {
   const [appId, setAppId] = useState("")
+  const [organization, setOrganization] = useState("")
   const [privateKey, setPrivateKey] = useState("")
   const [webhookSecret, setWebhookSecret] = useState("")
   const [slug, setSlug] = useState("")
@@ -49,6 +50,8 @@ function GithubStep({
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const localhost = isLocalUrl(publicUrl)
+  const org = organization.trim()
+  const invalidOrg = Boolean(org) && !/^[a-z\d](?:[a-z\d-]{0,37}[a-z\d])?$/i.test(org)
 
   async function savePublicUrl() {
     setBusy(true)
@@ -143,10 +146,25 @@ function GithubStep({
           >
             {busy ? "Saving…" : "Save public URL"}
           </Button>
+          <Field>
+            <FieldLabel htmlFor="setup-github-org">GitHub organization (optional)</FieldLabel>
+            <Input
+              id="setup-github-org"
+              value={organization}
+              onChange={(event) => setOrganization(event.target.value)}
+              aria-invalid={invalidOrg}
+            />
+            <FieldDescription>
+              Leave blank to create the app on your personal account.
+              {invalidOrg ? " Enter a valid GitHub organization login." : ""}
+            </FieldDescription>
+          </Field>
           <Button
-            disabled={localhost}
+            disabled={localhost || invalidOrg}
             onClick={() => {
-              window.location.href = "/api/setup/github/manifest-page"
+              const manifest = new URL("/api/setup/github/manifest-page", publicUrl)
+              if (org) manifest.searchParams.set("org", org)
+              window.location.href = manifest.href
             }}
           >
             Create app with GitHub
