@@ -1,6 +1,5 @@
-import { useQuery, useQueryClient } from "@tanstack/react-query"
-import { GitPullRequestIcon } from "lucide-react"
-import { useState, type ReactNode } from "react"
+import { useQuery } from "@tanstack/react-query"
+import { type ReactNode } from "react"
 import { Link } from "react-router"
 import {
   Area,
@@ -12,14 +11,12 @@ import {
   XAxis,
   YAxis,
 } from "recharts"
-import { toast } from "sonner"
 import { z } from "zod"
 
 import { ErrorState } from "@/components/common/error-state"
 import { LoadingState } from "@/components/common/loading-state"
 import { StatusBadge } from "@/components/common/status-badge"
 import { PageHeader } from "@/components/layout/page-header"
-import { Button } from "@/components/ui/button"
 import {
   Card,
   CardContent,
@@ -33,14 +30,6 @@ import {
   ChartTooltipContent,
   type ChartConfig,
 } from "@/components/ui/chart"
-import {
-  Empty,
-  EmptyContent,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyMedia,
-  EmptyTitle,
-} from "@/components/ui/empty"
 import { Skeleton } from "@/components/ui/skeleton"
 import {
   Table,
@@ -50,16 +39,13 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
-import { apiFetch } from "@/lib/api/client"
 import {
   healthQueryOptions,
-  queryKeys,
   setupStatusQueryOptions,
   statsQueryOptions,
 } from "@/lib/api/queries"
-import { statsSchema, syncResultSchema } from "@/lib/api/schemas"
-import { useAuth } from "@/lib/auth/auth-context"
-import { can } from "@/lib/auth/roles"
+import { statsSchema } from "@/lib/api/schemas"
+import { FirstReview } from "@/features/onboarding/first-review"
 import { formatWhen } from "@/lib/format"
 
 type Stats = z.infer<typeof statsSchema>
@@ -146,119 +132,60 @@ function statusTone(status: string) {
   return "default"
 }
 
-function RecentActivity({
-  rows,
-  actions,
-}: {
-  rows: NonNullable<Stats["recent_activity"]>
-  actions: ReactNode
-}) {
+function RecentActivity({ rows }: { rows: NonNullable<Stats["recent_activity"]> }) {
   return (
     <Card>
       <CardHeader>
         <CardTitle>Recent activity</CardTitle>
-        <CardDescription>
-          Latest reviews across connected repositories.
-        </CardDescription>
+        <CardDescription>Latest reviews across connected repositories.</CardDescription>
       </CardHeader>
       <CardContent>
-        {rows.length === 0 ? (
-          <Empty className="border">
-            <EmptyHeader>
-              <EmptyMedia variant="icon">
-                <GitPullRequestIcon />
-              </EmptyMedia>
-              <EmptyTitle>No reviews yet</EmptyTitle>
-              <EmptyDescription>
-                Sync your repositories or install the GitHub App to start
-                reviewing pull requests.
-              </EmptyDescription>
-            </EmptyHeader>
-            {actions ? (
-              <EmptyContent>
-                <div className="flex flex-wrap items-center justify-center gap-2">
-                  {actions}
-                </div>
-              </EmptyContent>
-            ) : null}
-          </Empty>
-        ) : (
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Repository</TableHead>
-                <TableHead>Pull request</TableHead>
-                <TableHead>Status</TableHead>
-                <TableHead>When</TableHead>
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>Repository</TableHead>
+              <TableHead>Pull request</TableHead>
+              <TableHead>Status</TableHead>
+              <TableHead>When</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {rows.map((row) => (
+              <TableRow key={row.id}>
+                <TableCell className="font-medium">
+                  {row.repo || "Unknown repository"}
+                </TableCell>
+                <TableCell>
+                  <Link
+                    className="hover:underline hover:underline-offset-4"
+                    to={`/app/reviews/${row.id}`}
+                  >
+                    #{row.pr_number}
+                    {row.pr_title ? ` ${row.pr_title}` : ""}
+                  </Link>
+                </TableCell>
+                <TableCell>
+                  <StatusBadge
+                    label={row.status}
+                    tone={statusTone(row.status)}
+                  />
+                </TableCell>
+                <TableCell className="text-muted-foreground">
+                  {formatWhen(row.created_at)}
+                </TableCell>
               </TableRow>
-            </TableHeader>
-            <TableBody>
-              {rows.map((row) => (
-                <TableRow key={row.id}>
-                  <TableCell className="font-medium">
-                    {row.repo || "Unknown repository"}
-                  </TableCell>
-                  <TableCell>
-                    <Link
-                      className="hover:underline hover:underline-offset-4"
-                      to={`/app/reviews/${row.id}`}
-                    >
-                      #{row.pr_number}
-                      {row.pr_title ? ` ${row.pr_title}` : ""}
-                    </Link>
-                  </TableCell>
-                  <TableCell>
-                    <StatusBadge
-                      label={row.status}
-                      tone={statusTone(row.status)}
-                    />
-                  </TableCell>
-                  <TableCell className="text-muted-foreground">
-                    {formatWhen(row.created_at)}
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        )}
+            ))}
+          </TableBody>
+        </Table>
       </CardContent>
     </Card>
   )
 }
 
 function DashboardRoute() {
-  const { user } = useAuth()
-  const queryClient = useQueryClient()
   const stats = useQuery(statsQueryOptions)
-  const setup = useQuery(setupStatusQueryOptions)
   const health = useQuery(healthQueryOptions)
-  const [syncing, setSyncing] = useState(false)
-
-  async function syncRepos() {
-    setSyncing(true)
-    try {
-      const result = await apiFetch(
-        "/api/repos/sync",
-        { method: "POST" },
-        syncResultSchema
-      )
-      toast.success(
-        `Synced ${result.synced} ${
-          result.synced === 1 ? "repository" : "repositories"
-        }`
-      )
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: queryKeys.stats }),
-        queryClient.invalidateQueries({ queryKey: queryKeys.repos }),
-      ])
-    } catch (caught) {
-      toast.error(
-        caught instanceof Error ? caught.message : "Could not sync repositories."
-      )
-    } finally {
-      setSyncing(false)
-    }
-  }
+  const setup = useQuery(setupStatusQueryOptions)
 
   if (stats.isPending) {
     return <LoadingState rows={6} />
@@ -286,8 +213,7 @@ function DashboardRoute() {
     : []
   const outcomeTotal = outcomeData.reduce((sum, row) => sum + row.value, 0)
   const hasDayData = days.some((day) => day.reviews > 0 || day.findings > 0)
-  const installUrl = setup.data?.github_install_url
-  const canSync = can(user?.role, "maintain")
+  const recentActivity = data.recent_activity ?? []
 
   return (
     <div className="flex flex-col gap-4">
@@ -295,6 +221,12 @@ function DashboardRoute() {
         title="Dashboard"
         description="Review coverage, detector signal and engine health."
       />
+
+      {recentActivity.length > 0 ? (
+        <RecentActivity rows={recentActivity} />
+      ) : (
+        <FirstReview installUrl={setup.data?.github_install_url} />
+      )}
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <Kpi
@@ -524,34 +456,6 @@ function DashboardRoute() {
         </div>
       </div>
 
-      <RecentActivity
-        rows={data.recent_activity ?? []}
-        actions={
-          canSync || installUrl ? (
-            <>
-              {canSync ? (
-                <Button
-                  variant="outline"
-                  onClick={() => void syncRepos()}
-                  disabled={syncing}
-                >
-                  {syncing ? "Syncing…" : "Sync repos"}
-                </Button>
-              ) : null}
-              {installUrl ? (
-                <Button
-                  variant="outline"
-                  render={
-                    <a href={installUrl} target="_blank" rel="noreferrer" />
-                  }
-                >
-                  Install GitHub App
-                </Button>
-              ) : null}
-            </>
-          ) : null
-        }
-      />
     </div>
   )
 }

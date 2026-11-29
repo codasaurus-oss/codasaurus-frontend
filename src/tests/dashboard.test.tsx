@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react"
+import { cleanup, render, screen } from "@testing-library/react"
 import { MemoryRouter } from "react-router"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
@@ -88,6 +88,8 @@ function stubApi(options: {
   setup?: object
   health?: object
   healthStatus?: number
+  instanceWorkspace?: boolean
+  repos?: object[]
 }) {
   const fetchMock = vi.fn((input: RequestInfo | URL, _init?: RequestInit) => {
     const url = String(input)
@@ -103,6 +105,16 @@ function stubApi(options: {
           },
         })
       )
+    }
+    if (url === "/api/organizations") {
+      return Promise.resolve(jsonResponse({
+        active_organization_id: "test",
+        instance_workspace: options.instanceWorkspace ?? true,
+        organizations: [],
+      }))
+    }
+    if (url === "/api/repos") {
+      return Promise.resolve(jsonResponse(options.repos ?? []))
     }
     if (url === "/api/setup/status") {
       return Promise.resolve(jsonResponse(options.setup ?? setupStatus))
@@ -188,80 +200,53 @@ describe("dashboard", () => {
     expect(link).toHaveAttribute("href", "/app/reviews/42")
   })
 
-  it("shows the empty state with sync and install actions for a maintainer", async () => {
+  it("offers installation and repository management for a new instance workspace", async () => {
+    const installUrl = "https://github.com/apps/codasaurus/installations/new"
     stubApi({
       role: "maintainer",
-      stats: { ...stats, total_repos: 0, total_reviews_today: 0, recent_activity: [] },
-      setup: {
-        ...setupStatus,
-        github_install_url:
-          "https://github.com/apps/codasaurus/installations/new",
-      },
+      stats: { ...stats, recent_activity: [] },
+      setup: { ...setupStatus, github_install_url: installUrl },
     })
     renderDashboard()
 
-    expect(await screen.findByText("No reviews yet")).toBeInTheDocument()
-    expect(
-      await screen.findByRole("button", { name: "Sync repos" })
-    ).toBeInTheDocument()
-    expect(
-      screen.getByRole("link", { name: "Install GitHub App" })
-    ).toHaveAttribute(
-      "href",
-      "https://github.com/apps/codasaurus/installations/new"
+    expect(await screen.findByRole("heading", { name: "Run your first review" })).toBeVisible()
+    expect(await screen.findByRole("link", { name: "Install GitHub App" })).toHaveAttribute("href", installUrl)
+    expect(screen.getByRole("link", { name: "Manage repositories" })).toHaveAttribute("href", "/app/repos")
+  })
+
+  it("guides a workspace member to open a PR on a reviewable repository", async () => {
+    stubApi({
+      instanceWorkspace: false,
+      stats: { ...stats, recent_activity: [] },
+      repos: [{
+        id: 1, github_id: 17, full_name: "acme/web", owner: "acme", name: "web",
+        default_branch: "main", installation_id: 2, installation_status: "active",
+        private: true, active: true, config_json: null, created_at: "", updated_at: "",
+      }],
+    })
+    renderDashboard()
+
+    expect(await screen.findByRole("link", { name: "View pull requests" })).toHaveAttribute(
+      "href", "https://github.com/acme/web/pulls",
     )
   })
 
-  it("posts a sync when the empty-state action is used", async () => {
-    const fetchMock = stubApi({
-      role: "owner",
-      stats: { ...stats, recent_activity: [] },
-    })
-    renderDashboard()
-
-    fireEvent.click(await screen.findByRole("button", { name: "Sync repos" }))
-
-    await waitFor(() => {
-      const post = fetchMock.mock.calls.find(
-        ([input, init]) =>
-          String(input) === "/api/repos/sync" && init?.method === "POST"
-      )
-      expect(post).toBeDefined()
-    })
-  })
-
-  it("hides both empty-state actions for a viewer without an install URL", async () => {
+  it.each([
+    { role: "viewer", instanceWorkspace: true },
+    { role: "owner", instanceWorkspace: false },
+  ])("keeps instance installation actions out of unauthorized workspaces (%j)", async (options) => {
     stubApi({
-      role: "viewer",
+      ...options,
       stats: { ...stats, recent_activity: [] },
+      setup: { ...setupStatus, github_install_url: "https://github.com/apps/codasaurus/installations/new" },
     })
     renderDashboard()
 
-    expect(await screen.findByText("No reviews yet")).toBeInTheDocument()
-    expect(screen.queryByRole("button", { name: "Sync repos" })).toBeNull()
+    const guidance = options.role === "owner"
+      ? "This workspace does not have a connected repository."
+      : "Ask a workspace owner to connect a GitHub repository."
+    expect(await screen.findByText(guidance)).toBeVisible()
     expect(screen.queryByRole("link", { name: "Install GitHub App" })).toBeNull()
-  })
-
-  it("hides sync from a viewer but still offers the install link", async () => {
-    stubApi({
-      role: "viewer",
-      stats: { ...stats, recent_activity: [] },
-      setup: {
-        ...setupStatus,
-        github_install_url:
-          "https://github.com/apps/codasaurus/installations/new",
-      },
-    })
-    renderDashboard()
-
-    expect(await screen.findByText("No reviews yet")).toBeInTheDocument()
-    expect(screen.queryByRole("button", { name: "Sync repos" })).toBeNull()
-    expect(
-      screen.getByRole("link", { name: "Install GitHub App" })
-    ).toHaveAttribute(
-      "href",
-      "https://github.com/apps/codasaurus/installations/new"
-    )
   })
 
   it("renders chart placeholders when analytics arrays are missing", async () => {

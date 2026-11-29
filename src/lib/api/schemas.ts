@@ -286,6 +286,19 @@ const reviewsResponseSchema = z
   })
   .passthrough()
 
+const triageResponseSchema = z.object({
+  reviews: z.array(z.object({
+    id: z.number(),
+    repo_full_name: z.string(),
+    pr_number: z.number(),
+    pr_title: z.string().nullable(),
+    pr_author: z.string().nullable(),
+    status: z.string(),
+    created_at: timestamp,
+  })),
+  has_more: z.boolean(),
+})
+
 const reviewSummarySchema = z
   .object({
     finding_count: z.number(),
@@ -642,6 +655,7 @@ export {
   settingSaveSchema,
   settingsActionResultSchema,
   settingsMapSchema,
+  triageResponseSchema,
   setupResultSchema,
   setupStatusSchema,
   statsSchema,

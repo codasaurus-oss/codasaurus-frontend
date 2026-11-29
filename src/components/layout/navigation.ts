@@ -1,6 +1,7 @@
 import {
   FolderGit2Icon,
   LayoutDashboardIcon,
+  ListChecksIcon,
   ScrollTextIcon,
   ServerIcon,
   SettingsIcon,
@@ -20,6 +21,7 @@ type NavigationItem = {
 const navigation: NavigationItem[] = [
   { title: "Dashboard", href: "#/app/dashboard", icon: LayoutDashboardIcon },
   { title: "Repositories", href: "#/app/repos", icon: FolderGit2Icon },
+  { title: "Triage", href: "#/app/triage", icon: ListChecksIcon },
   { title: "Reviews", href: "#/app/reviews", icon: ShieldCheckIcon },
   { title: "Learning", href: "#/app/learning", icon: SparklesIcon, instanceOnly: true },
   { title: "MCP servers", href: "#/app/mcp", icon: ServerIcon, instanceOnly: true },

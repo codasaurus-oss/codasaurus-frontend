@@ -141,6 +141,7 @@ const router = createHashRouter([
             path: "dashboard",
             ...lazyRoute(() => import("@/routes/dashboard")),
           },
+          { path: "triage", ...lazyRoute(() => import("@/routes/triage")) },
           {
             path: "reviews",
             ...lazyRoute(() => import("@/routes/reviews")),

@@ -18,6 +18,7 @@ import {
   reviewFindingsSchema,
   reviewsResponseSchema,
   settingsMapSchema,
+  triageResponseSchema,
   setupStatusSchema,
   statsSchema,
   usersResponseSchema,
@@ -128,6 +129,17 @@ const reviewsQueryOptions = (filters: ReviewFilters) =>
       )
     },
     placeholderData: keepPreviousData,
+  })
+
+export const triageQueryOptions = (repo: string, state: string, offset: number, limit: number) =>
+  queryOptions({
+    queryKey: ["triage", repo, state, offset, limit] as const,
+    queryFn: () => {
+      const params = new URLSearchParams({ offset: String(offset), limit: String(limit) })
+      if (repo) params.set("repo_id", repo)
+      if (state) params.set("state", state)
+      return apiFetch(`/api/triage?${params}`, undefined, triageResponseSchema)
+    },
   })
 
 const reviewQueryOptions = (id: number) =>

@@ -94,7 +94,7 @@ async function mockApi(
     }
     await route.fulfill({
       status: reply.status ?? 200,
-      json: reply.body,
+      ...(reply.status === 204 ? {} : { json: reply.body }),
       headers: reply.headers,
     })
   })
@@ -370,4 +370,113 @@ test("the theme choice persists across a reload", async ({ page }) => {
   expect(
     await page.evaluate(() => localStorage.getItem("vite-ui-theme"))
   ).toBe("dark")
+})
+
+test("first-review guidance hands off to the published review", async ({ page }) => {
+  let published = false
+  await mockApi(page, (_method, path) => {
+    if (path === "/api/auth/me") return { body: authenticated }
+    if (path === "/api/setup/status") return { body: setupComplete }
+    if (path === "/api/repos") return { body: [{ ...repo, installation_status: "active" }] }
+    if (path === "/api/organizations") {
+      return { body: { active_organization_id: "test", instance_workspace: true, organizations: [] } }
+    }
+    if (path === "/api/stats") {
+      return {
+        body: {
+          ...stats,
+          recent_activity: published
+            ? [{
+                id: review.id, repo: repo.full_name, pr_number: review.pr_number,
+                pr_title: review.pr_title, status: review.status, created_at: review.created_at,
+              }]
+            : [],
+        },
+      }
+    }
+    return null
+  })
+
+  await page.goto("/#/app/dashboard")
+  await expect(page.getByRole("heading", { name: "Run your first review" })).toBeVisible()
+  await expect(page.getByRole("link", { name: "View pull requests" })).toHaveAttribute(
+    "href", "https://github.com/acme/web/pulls",
+  )
+
+  published = true
+  await page.reload()
+  await expect(page.getByRole("link", { name: "#7 Harden auth" })).toHaveAttribute(
+    "href", /\/app\/reviews\/42$/,
+  )
+  await expect(page.getByRole("heading", { name: "Run your first review" })).toHaveCount(0)
+})
+
+test("triage filters recent reviews and links to their evidence", async ({ page }) => {
+  const triageReview = {
+    id: review.id,
+    repo_full_name: repo.full_name,
+    pr_number: review.pr_number,
+    pr_title: review.pr_title,
+    pr_author: review.pr_author,
+    status: "failed",
+    created_at: review.created_at,
+  }
+  let githubReads = 0
+  let requestedReviewers: string[] = []
+  await mockApi(page, (method, path) => {
+    if (path === "/api/auth/me") return { body: authenticated }
+    if (path === "/api/setup/status") return { body: setupComplete }
+    if (path === "/api/repos") return { body: [repo] }
+    if (path === "/api/triage") return { body: { reviews: [triageReview], has_more: false } }
+    if (path === "/api/triage/42/github") {
+      githubReads += 1
+      return { body: {
+        state: "open",
+        draft: false,
+        mergeable: false,
+        head_sha: "new-head",
+        review_matches_head: false,
+        requested_reviewers: requestedReviewers,
+        can_request_reviewer: true,
+      } }
+    }
+    if (method === "POST" && path === "/api/triage/42/reviewers") {
+      requestedReviewers = ["octocat"]
+      return { status: 204, body: null }
+    }
+    return null
+  })
+
+  await page.goto("/#/app/triage")
+  await expect(page.getByRole("heading", { name: "Triage" })).toBeVisible()
+  await expect(page.getByText("Review failed")).toBeVisible()
+  await expect(page.getByRole("link", { name: review.pr_title })).toHaveAttribute(
+    "href", /\/app\/reviews\/42$/,
+  )
+
+  await expect(page.getByRole("link", { name: "Open acme/web pull request #7 on GitHub" })).toHaveAttribute(
+    "href", "https://github.com/acme/web/pull/7",
+  )
+
+  expect(githubReads).toBe(0)
+  await page.getByRole("button", { name: "PR status" }).click()
+  const dialog = page.getByRole("dialog", { name: "GitHub PR status" })
+  await expect(dialog.getByText("New commits since review")).toBeVisible()
+  await expect(dialog.getByText("Reported by GitHub")).toBeVisible()
+  await dialog.getByLabel("GitHub username").fill("octocat")
+  const reviewerRequest = page.waitForRequest((request) =>
+    request.method() === "POST" && new URL(request.url()).pathname === "/api/triage/42/reviewers")
+  await dialog.getByRole("button", { name: "Request review" }).click()
+  expect((await reviewerRequest).postDataJSON()).toEqual({ login: "octocat", head_sha: "new-head" })
+  await expect(dialog.getByText("@octocat")).toBeVisible()
+  await expect(dialog.getByRole("status")).toHaveText("Review requested on GitHub.")
+  await dialog.getByRole("button", { name: "Close" }).click()
+
+  await page.getByRole("combobox", { name: "Review state" }).click()
+  const filtered = page.waitForRequest((request) => {
+    const url = new URL(request.url())
+    return url.pathname === "/api/triage" && url.searchParams.get("state") === "needs_attention"
+  })
+  await page.getByRole("option", { name: "Needs attention" }).click()
+  await filtered
 })
