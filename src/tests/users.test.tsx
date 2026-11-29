@@ -526,6 +526,18 @@ describe("users", () => {
       screen.queryByRole("button", { name: "Remove owner@example.com" })
     ).toBeNull()
   })
+
+  it("shows an empty state when the roster has no users", async () => {
+    stubApi({ role: "owner", users: [] })
+    renderUsers()
+
+    expect(await screen.findByText("No users")).toBeInTheDocument()
+    expect(
+      screen.getByText(
+        "Users appear here once they sign in or accept an invite."
+      )
+    ).toBeInTheDocument()
+  })
 })
 
 describe("logout", () => {
