@@ -39,10 +39,11 @@ import { formatWhen } from "@/lib/format"
 
 type InviteDialogProps = {
   open: boolean
+  requireEmail?: boolean
   onOpenChange: (open: boolean) => void
 }
 
-function InviteDialog({ open, onOpenChange }: InviteDialogProps) {
+function InviteDialog({ open, onOpenChange, requireEmail = false }: InviteDialogProps) {
   const queryClient = useQueryClient()
   const [email, setEmail] = useState("")
   const [role, setRole] = useState<Role>("viewer")
@@ -71,6 +72,11 @@ function InviteDialog({ open, onOpenChange }: InviteDialogProps) {
     setError(null)
     setCreating(true)
     const address = email.trim()
+    if (requireEmail && !address) {
+      setError(new Error("Enter the email this person uses with the identity provider."))
+      setCreating(false)
+      return
+    }
     const body = {
       ...(address ? { email: address } : {}),
       role,
@@ -158,18 +164,20 @@ function InviteDialog({ open, onOpenChange }: InviteDialogProps) {
             </DialogHeader>
             <FieldGroup>
               <Field>
-                <FieldLabel htmlFor="invite-email">Email (optional)</FieldLabel>
+                <FieldLabel htmlFor="invite-email">{requireEmail ? "Email" : "Email (optional)"}</FieldLabel>
                 <Input
                   id="invite-email"
                   type="email"
                   autoComplete="off"
-                  placeholder="any address"
+                  placeholder={requireEmail ? "name@example.com" : "any address"}
+                  required={requireEmail}
                   value={email}
                   onChange={(event) => setEmail(event.target.value)}
                 />
                 <FieldDescription>
-                  Lock the invite to one address, or leave it blank for anyone
-                  with the link.
+                  {requireEmail
+                    ? "Use the address the identity provider verifies for this person."
+                    : "Lock the invite to one address, or leave it blank for anyone with the link."}
                 </FieldDescription>
               </Field>
               <Field>

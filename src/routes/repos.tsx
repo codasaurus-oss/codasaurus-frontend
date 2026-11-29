@@ -33,6 +33,7 @@ import { apiFetch } from "@/lib/api/client"
 import {
   queryKeys,
   reposQueryOptions,
+  organizationsQueryOptions,
   setupStatusQueryOptions,
 } from "@/lib/api/queries"
 import { syncResultSchema, type Repo } from "@/lib/api/schemas"
@@ -50,9 +51,11 @@ function ReposRoute() {
   const [syncing, setSyncing] = useState(false)
   const [actionError, setActionError] = useState<unknown>(null)
 
-  const canSync = can(user?.role, "maintain")
-  const canMaintain = canSync || user?.capabilities?.includes("repos:write") === true
-  const installUrl = setup.data?.github_install_url
+  const organizations = useQuery(organizationsQueryOptions)
+  const instanceWorkspace = organizations.data?.instance_workspace !== false
+  const canSync = instanceWorkspace && can(user?.role, "maintain")
+  const canMaintain = can(user?.role, "maintain") || user?.capabilities?.includes("repos:write") === true
+  const installUrl = instanceWorkspace ? setup.data?.github_install_url : undefined
 
   const visibleRepos = useMemo(() => {
     const needle = search.trim().toLowerCase()

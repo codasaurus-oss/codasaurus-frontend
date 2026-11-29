@@ -10,6 +10,21 @@ const normalizedRoleSchema = z
   .transform((role) => (role === "admin" ? "owner" : role))
   .pipe(roleSchema)
 
+const organizationSchema = z.object({
+  id: z.string(),
+  slug: z.string(),
+  name: z.string(),
+  role: roleSchema,
+})
+
+const organizationsResponseSchema = z.object({
+  active_organization_id: z.string(),
+  instance_workspace: z.boolean(),
+  organizations: z.array(organizationSchema),
+})
+
+const createdOrganizationSchema = z.object({ organization: organizationSchema })
+
 const userInfoSchema = z
   .object({
     email: z.string(),
@@ -142,6 +157,7 @@ const inviteInfoSchema = z
     role: normalizedRoleSchema,
     expires_at: timestamp,
     email_locked: z.boolean(),
+    requires_oidc: z.boolean().default(false),
   })
   .passthrough()
 
@@ -590,6 +606,8 @@ type CreatedInvite = z.infer<typeof createdInviteSchema>
 type SettingsMap = z.infer<typeof settingsMapSchema>
 
 export {
+  createdOrganizationSchema,
+  organizationsResponseSchema,
   auditEntrySchema,
   auditResponseSchema,
   createdInviteSchema,

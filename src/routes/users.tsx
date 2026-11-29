@@ -37,6 +37,7 @@ import { apiFetch } from "@/lib/api/client"
 import {
   invitesQueryOptions,
   oidcStatusQueryOptions,
+  organizationsQueryOptions,
   queryKeys,
   usersQueryOptions,
 } from "@/lib/api/queries"
@@ -53,10 +54,13 @@ function UsersRoute() {
   const isOwner = can(user?.role, "owner")
   const authConfig = useQuery(oidcStatusQueryOptions)
   const providerManaged = authConfig.data?.managed_by_provider ?? false
+  const organizations = useQuery(organizationsQueryOptions)
+  const inviteRequiresOidc = providerManaged || organizations.data?.instance_workspace === false
+  const canInvite = isOwner && (!inviteRequiresOidc || authConfig.data?.enabled === true)
   const users = useQuery(usersQueryOptions)
   const invites = useQuery({
     ...invitesQueryOptions,
-    enabled: isOwner && !providerManaged,
+    enabled: canInvite,
   })
   const [tab, setTab] = useState<TabId>("users")
   const [roleChange, setRoleChange] = useState<{
@@ -150,7 +154,7 @@ function UsersRoute() {
       <Tabs value={tab} onValueChange={(value) => setTab(value as TabId)}>
         <TabsList>
           <TabsTrigger value="users">Users</TabsTrigger>
-          {isOwner && !providerManaged ? (
+          {canInvite ? (
             <TabsTrigger value="invites">Invites</TabsTrigger>
           ) : null}
         </TabsList>
@@ -267,7 +271,7 @@ function UsersRoute() {
           </Table>
         </TabsContent>
 
-        {isOwner && !providerManaged ? (
+        {canInvite ? (
           <TabsContent value="invites">
             <div className="flex flex-col gap-4">
               <div className="flex justify-end">
@@ -374,7 +378,7 @@ function UsersRoute() {
         title="Remove user"
         description={
           deleteTarget
-            ? `Remove ${deleteTarget.email} from this instance? They lose access immediately and this cannot be undone.`
+            ? `Remove ${deleteTarget.email} from this organization? Their access to this organization ends immediately.`
             : ""
         }
         onConfirm={() => {
@@ -430,7 +434,7 @@ function UsersRoute() {
         confirmLabel="Revoke"
       />
 
-      <InviteDialog open={inviteOpen} onOpenChange={setInviteOpen} />
+      <InviteDialog open={inviteOpen} onOpenChange={setInviteOpen} requireEmail={inviteRequiresOidc} />
     </div>
   )
 }

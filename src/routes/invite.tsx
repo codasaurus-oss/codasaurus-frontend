@@ -222,6 +222,19 @@ function InviteRoute() {
           onRetry={() => void invite.refetch()}
         />
       )
+  } else if (invite.data.requires_oidc) {
+    content = (
+      <Card>
+        <CardHeader>
+          <CardTitle>Join your organization</CardTitle>
+          <CardDescription>Sign in with your identity provider using the invited email.</CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <InviteDetails invite={invite.data} />
+          <Button render={<a href="/api/auth/oidc/login" />}>Continue to sign in</Button>
+        </CardContent>
+      </Card>
+    )
   } else {
     content = <AcceptInviteForm token={token} invite={invite.data} />
   }

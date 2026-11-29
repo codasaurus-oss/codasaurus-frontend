@@ -18,9 +18,13 @@ import {
   SidebarProvider,
 } from "@/components/ui/sidebar"
 import { TooltipProvider } from "@/components/ui/tooltip"
-import { healthQueryOptions, setupStatusQueryOptions } from "@/lib/api/queries"
+import { healthQueryOptions, organizationsQueryOptions, setupStatusQueryOptions } from "@/lib/api/queries"
 
 function AppSidebar() {
+  const organizations = useQuery(organizationsQueryOptions)
+  const items = organizations.data?.instance_workspace === false
+    ? navigation.filter((item) => !item.instanceOnly)
+    : navigation
   return (
     <Sidebar collapsible="icon">
       <SidebarHeader>
@@ -50,7 +54,7 @@ function AppSidebar() {
           <SidebarGroupLabel>Platform</SidebarGroupLabel>
           <SidebarGroupContent>
             <SidebarMenu>
-              {navigation.map((item) => (
+              {items.map((item) => (
                 <SidebarMenuItem key={item.href}>
                   <SidebarMenuButton
                     tooltip={item.title}

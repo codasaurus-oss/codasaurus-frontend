@@ -11,6 +11,7 @@ import {
   llmConfigSchema,
   mcpServersResponseSchema,
   oidcStatusSchema,
+  organizationsResponseSchema,
   repoListSchema,
   repoSchema,
   reviewDetailSchema,
@@ -42,6 +43,7 @@ const queryKeys = {
   reviewFindings: (id: number) => ["reviews", "findings", id] as const,
   reviewList: (filters: ReviewFilters) => ["reviews", "list", filters] as const,
   users: ["users"] as const,
+  organizations: ["organizations"] as const,
   invites: ["invites"] as const,
   audit: ["audit"] as const,
   auditList: (filters: { eventType?: string; limit?: number; offset?: number }) =>
@@ -52,6 +54,13 @@ const queryKeys = {
   llmConfig: ["setup", "llm"] as const,
   githubSettings: ["settings", "github"] as const,
 }
+
+const organizationsQueryOptions = queryOptions({
+  queryKey: queryKeys.organizations,
+  queryFn: () => apiFetch("/api/organizations", undefined, organizationsResponseSchema),
+  staleTime: 30_000,
+  retry: false,
+})
 
 const oidcStatusQueryOptions = queryOptions({
   queryKey: queryKeys.oidcStatus,
@@ -217,6 +226,7 @@ export {
   llmConfigQueryOptions,
   mcpServersQueryOptions,
   oidcStatusQueryOptions,
+  organizationsQueryOptions,
   queryKeys,
   repoQueryOptions,
   reposQueryOptions,

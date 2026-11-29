@@ -1,3 +1,4 @@
+import { useQuery } from "@tanstack/react-query"
 import { useEffect, useState } from "react"
 import {
   KeyRoundIcon,
@@ -13,6 +14,7 @@ import { toast } from "sonner"
 
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { navigation } from "@/components/layout/navigation"
+import { OrganizationPicker } from "@/components/layout/organization-picker"
 import {
   Breadcrumb,
   BreadcrumbItem,
@@ -45,6 +47,7 @@ import {
 import { Separator } from "@/components/ui/separator"
 import { SidebarTrigger } from "@/components/ui/sidebar"
 import { ChangePasswordDialog } from "@/features/users/change-password-dialog"
+import { organizationsQueryOptions } from "@/lib/api/queries"
 import { apiFetch } from "@/lib/api/client"
 import { useAuth } from "@/lib/auth/auth-context"
 import { roleLabel } from "@/lib/auth/roles"
@@ -55,6 +58,7 @@ function Header() {
   const [passwordOpen, setPasswordOpen] = useState(false)
   const { theme, setTheme } = useTheme()
   const { user, setUser } = useAuth()
+  const organizations = useQuery(organizationsQueryOptions)
   const location = useLocation()
   const segments = location.pathname.split("/").filter(Boolean)
   const section = navigation.find(
@@ -120,6 +124,7 @@ function Header() {
         </Breadcrumb>
       </div>
       <div className="ml-auto flex items-center gap-2 px-4">
+        {user ? <OrganizationPicker /> : null}
         <Button
           variant="outline"
           size="sm"
@@ -216,7 +221,7 @@ function Header() {
           <CommandList>
             <CommandEmpty>No results found.</CommandEmpty>
             <CommandGroup heading="Navigation">
-              {navigation.map((item) => (
+              {navigation.filter((item) => !item.instanceOnly || organizations.data?.instance_workspace !== false).map((item) => (
                 <CommandItem
                   key={item.href}
                   value={item.title}

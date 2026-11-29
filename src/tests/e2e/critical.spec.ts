@@ -155,6 +155,61 @@ for (const { complete, name } of signInScenarios) {
   })
 }
 
+test("switching organizations refreshes the workspace navigation", async ({ page }) => {
+  let active = "default"
+  await mockApi(page, (method, path) => {
+    if (path === "/api/auth/me") return { body: authenticated }
+    if (path === "/api/setup/status") return { body: setupComplete }
+    if (path === "/api/stats") return { body: stats }
+    if (path === "/api/organizations") {
+      return {
+        body: {
+          active_organization_id: active,
+          instance_workspace: active === "default",
+          organizations: [
+            { id: "default", slug: "default", name: "Default", role: "owner" },
+            { id: "secondary", slug: "secondary", name: "Secondary", role: "owner" },
+          ],
+        },
+      }
+    }
+    if (path === "/api/organizations/active" && method === "PUT") {
+      active = "secondary"
+      return { body: { active_organization_id: active } }
+    }
+    return null
+  })
+  await page.goto("/#/app/dashboard")
+  const picker = page.getByRole("combobox", { name: "Active organization" })
+  await expect(picker).toHaveValue("default")
+  const switched = page.waitForRequest((request) =>
+    request.method() === "PUT" && request.url().endsWith("/api/organizations/active")
+  )
+  await picker.selectOption("secondary")
+  expect((await switched).postDataJSON()).toEqual({ organization_id: "secondary" })
+  await expect(picker).toHaveValue("secondary")
+  await expect(page.getByRole("link", { name: "Settings", exact: true })).toHaveCount(0)
+})
+
+test("an OIDC invitation sends the member to provider sign-in", async ({ page }) => {
+  await mockApi(page, (_, path) => {
+    if (path === "/api/auth/me") return { body: anonymous }
+    if (path === "/api/auth/invite/oidc-token") {
+      return { body: {
+        email: "invitee@example.com",
+        role: "viewer",
+        expires_at: "2026-12-01T10:00:00Z",
+        email_locked: true,
+        requires_oidc: true,
+      } }
+    }
+    return null
+  })
+  await page.goto("/#/invite/oidc-token")
+  await expect(page.getByRole("link", { name: "Continue to sign in" })).toHaveAttribute("href", "/api/auth/oidc/login")
+  await expect(page.getByLabel("Password", { exact: true })).toHaveCount(0)
+})
+
 test("accepting an invite signs the user in and opens the dashboard", async ({
   page,
   context,
