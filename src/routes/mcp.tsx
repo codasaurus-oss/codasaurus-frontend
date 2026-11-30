@@ -183,6 +183,7 @@ function McpConsole() {
   const [testing, setTesting] = useState<string | null>(null)
   const [editTarget, setEditTarget] = useState<McpServer | null>(null)
   const [addOpen, setAddOpen] = useState(false)
+  const [newServerId, setNewServerId] = useState<string | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<McpServer | null>(null)
   const isOwner = can(user?.role, "owner")
 
@@ -281,7 +282,10 @@ function McpConsole() {
           <Button
             size="sm"
             aria-label="Add MCP server"
-            onClick={() => setAddOpen(true)}
+            onClick={() => {
+              setNewServerId(`custom-${Math.random().toString(36).slice(2, 10)}`)
+              setAddOpen(true)
+            }}
           >
             Add server
           </Button>
@@ -400,11 +404,11 @@ function McpConsole() {
         </Table>
       )}
 
-      {addOpen ? (
+      {addOpen && newServerId ? (
         <ServerDialog
           key="new-custom-server"
           server={{
-            id: `custom-${Math.random().toString(36).slice(2, 10)}`,
+            id: newServerId,
             name: "",
             base_url: "",
             docs_url: null,

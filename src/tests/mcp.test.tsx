@@ -84,11 +84,8 @@ function stubApi(role = "owner") {
   return fetchMock
 }
 
-function renderMcp() {
-  const queryClient = new QueryClient({
-    defaultOptions: { queries: { retry: false } },
-  })
-  render(
+function mcpTree(queryClient: QueryClient) {
+  return (
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
         <MemoryRouter>
@@ -97,7 +94,14 @@ function renderMcp() {
       </AuthProvider>
     </QueryClientProvider>
   )
-  return queryClient
+}
+
+function renderMcp() {
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  })
+  const { rerender } = render(mcpTree(queryClient))
+  return { queryClient, rerender: () => rerender(mcpTree(queryClient)) }
 }
 
 function putCalls(fetchMock: ReturnType<typeof stubApi>) {
@@ -107,6 +111,7 @@ function putCalls(fetchMock: ReturnType<typeof stubApi>) {
 afterEach(() => {
   cleanup()
   vi.clearAllMocks()
+  vi.restoreAllMocks()
   vi.unstubAllGlobals()
 })
 
@@ -135,6 +140,47 @@ describe("mcp servers", () => {
       expect(body.name).toBe("Local docs")
       expect(body.enabled).toBe(true)
     })
+  })
+
+  it("reuses one server id when a failed save is retried", async () => {
+    let randomCalls = 0
+    vi.spyOn(Math, "random").mockImplementation(() => {
+      randomCalls += 1
+      return randomCalls / 1000
+    })
+    const fetchMock = stubApi()
+    const defaultFetch = fetchMock.getMockImplementation()
+    let puts = 0
+    fetchMock.mockImplementation((input, init) => {
+      if (init?.method === "PUT") {
+        puts += 1
+        if (puts === 1) {
+          return Promise.resolve(jsonResponse({ error: "save failed" }, 500))
+        }
+      }
+      return defaultFetch!(input, init)
+    })
+    const { rerender } = renderMcp()
+    await screen.findByText("Context7")
+
+    fireEvent.click(screen.getByRole("button", { name: "Add MCP server" }))
+    fireEvent.change(await screen.findByLabelText("Name"), {
+      target: { value: "Local docs" },
+    })
+    fireEvent.change(screen.getByLabelText("Base URL"), {
+      target: { value: "https://mcp.example.com/mcp" },
+    })
+    fireEvent.click(screen.getByRole("button", { name: "Save" }))
+
+    expect(await screen.findByText("save failed")).toBeInTheDocument()
+    // Any parent re-render, such as a background refetch, must not change the id.
+    rerender()
+    fireEvent.click(screen.getByRole("button", { name: "Save" }))
+
+    await waitFor(() => expect(putCalls(fetchMock)).toHaveLength(2))
+    const [first, second] = putCalls(fetchMock).map(([input]) => String(input))
+    expect(first).toMatch(/^\/api\/mcp\/servers\/custom-/)
+    expect(second).toBe(first)
   })
 
   it("blocks viewers with a 403", async () => {
