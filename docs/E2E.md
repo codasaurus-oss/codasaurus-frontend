@@ -7,7 +7,9 @@ PostgreSQL and Redis, with **no** API mocking.
 
 ## What it proves
 
-`src/tests/e2e-real/critical-journey.real.spec.ts` covers the P0 sign-in journey:
+`src/tests/e2e-real/critical-journey.real.spec.ts` covers the P0 sign-in journey,
+and `src/tests/e2e-real/workspace-lifecycle.real.spec.ts` covers the P0
+workspace lifecycle:
 
 1. `global-setup.ts` creates the first owner through the real bootstrap path
    (`POST /api/setup/admin` with `x-bootstrap-secret`) on a fresh database. No
@@ -19,8 +21,17 @@ PostgreSQL and Redis, with **no** API mocking.
 4. A negative control submits a wrong password, asserts a 401, an error alert,
    and no session cookie.
 
-The spec logs every same-origin HTTP call it makes so a run shows that real API
-requests — not stubs — occurred.
+The workspace lifecycle journey seeds one repository in the bootstrap workspace
+with `psql` (a prerequisite, not an auth bypass), signs in through the real form,
+creates a second organization with the header's "New organization" dialog, and
+asserts that the "Active organization" picker reflects the switch. The
+Repositories view then shows the seeded repository in the bootstrap workspace,
+shows "No repositories yet" in the new workspace, and shows it again after
+switching back with the picker. Every action is driven through the browser; no
+`/api/**` route is intercepted.
+
+The sign-in spec logs every same-origin HTTP call it makes so a run shows that
+real API requests — not stubs — occurred.
 
 ## Prerequisites
 
