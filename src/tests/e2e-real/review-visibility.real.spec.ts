@@ -92,8 +92,7 @@ test("a produced review and its severity-ordered findings are visible through th
   await expect(page).toHaveURL(/#\/app\/reviews$/)
   await expect(page.getByRole("heading", { name: "Reviews" })).toBeVisible()
 
-  // The list renders PR number, repository, author and status (reviews.tsx:110-153);
-  // the title is rendered on the detail page (review-detail.tsx:194-196).
+  // The list renders PR number, title, repository, author and status (reviews.tsx:110-153).
   // Filter to the seeded repo so a reused DB cannot push the row off page 1.
   await page.getByRole("combobox", { name: "Filter by repository" }).click()
   await page.getByRole("option", { name: seededRepo }).click()
@@ -101,6 +100,7 @@ test("a produced review and its severity-ordered findings are visible through th
   const prLink = row.getByRole("link", { name: `#${prNumber}` })
   await expect(row).toBeVisible()
   await expect(row).toContainText(seededRepo)
+  await expect(row).toContainText(prTitle)
   await expect(row).toContainText("passed")
 
   await prLink.click()

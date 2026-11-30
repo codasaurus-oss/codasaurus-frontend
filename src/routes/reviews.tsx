@@ -126,7 +126,13 @@ function ReviewsRoute() {
                   className="font-medium underline-offset-4 hover:underline"
                   to={`/app/reviews/${review.id}`}
                 >
-                  #{review.pr_number}
+                  #{review.pr_number}{" "}
+                  <span
+                    className="block max-w-64 truncate text-muted-foreground"
+                    title={review.pr_title || undefined}
+                  >
+                    {review.pr_title || "Untitled pull request"}
+                  </span>
                 </Link>
               </TableCell>
               <TableCell className="text-muted-foreground">
