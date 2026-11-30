@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process"
 
 import { expect, test } from "@playwright/test"
 
-import { baseURL, ownerEmail, ownerPassword } from "./env.ts"
+import { ownerEmail, ownerPassword } from "./env.ts"
 
 const defaultOrganizationId = "00000000-0000-4000-8000-000000000001"
 const suffix = Date.now().toString(36)
