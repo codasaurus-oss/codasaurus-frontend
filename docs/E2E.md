@@ -8,8 +8,9 @@ PostgreSQL and Redis, with **no** API mocking.
 ## What it proves
 
 `src/tests/e2e-real/critical-journey.real.spec.ts` covers the P0 sign-in journey,
-and `src/tests/e2e-real/workspace-lifecycle.real.spec.ts` covers the P0
-workspace lifecycle:
+`src/tests/e2e-real/workspace-lifecycle.real.spec.ts` covers the P0 workspace
+lifecycle, and `src/tests/e2e-real/settings-persistence.real.spec.ts` covers
+settings persistence. All three specs depend on step 1; the sign-in journey then asserts:
 
 1. `global-setup.ts` creates the first owner through the real bootstrap path
    (`POST /api/setup/admin` with `x-bootstrap-secret`) on a fresh database. No
@@ -29,6 +30,13 @@ Repositories view then shows the seeded repository in the bootstrap workspace,
 shows "No repositories yet" in the new workspace, and shows it again after
 switching back with the picker. Every action is driven through the browser; no
 `/api/**` route is intercepted.
+
+The settings journey reads `max_warnings` from `GET /api/settings`, changes it
+through the "Advanced" tab's "Max warnings" field, asserts the `PUT` returned
+200, reloads the page and confirms both the field and a fresh `GET` show the new
+value. It then submits `-1`, asserts the `PUT` returned 400 with the validation
+alert and that the stored value is unchanged, and finally restores the original
+value so the journey is repeatable.
 
 The sign-in spec logs every same-origin HTTP call it makes so a run shows that
 real API requests — not stubs — occurred.
@@ -71,7 +79,7 @@ export DATABASE_URL='postgres://codasaurus:<password>@127.0.0.1:55432/codasaurus
 export REDIS_URL='redis://127.0.0.1:6379'
 
 # Playwright starts the backend, waits for /health/ready, seeds the owner and
-# runs both tests.
+# runs all three spec files (four tests).
 npx playwright test --config playwright.real.config.ts
 ```
 
@@ -82,8 +90,8 @@ SKIP_E2E_WEBSERVER=1 E2E_BASE_URL=http://127.0.0.1:3199 \
   npx playwright test --config playwright.real.config.ts
 ```
 
-Both tests must fail with `page.goto: net::ERR_CONNECTION_REFUSED`. A green run
-with the backend down would mean the suite is still mocked.
+All four tests must fail with `page.goto: net::ERR_CONNECTION_REFUSED`. A green
+run with the backend down would mean the suite is still mocked.
 
 ## Scope limits
 
