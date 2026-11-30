@@ -11,7 +11,7 @@ import { toast } from "sonner"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 import { SettingField } from "@/features/settings/setting-field"
-import { settingsMapSchema } from "@/lib/api/schemas"
+import { settingsMapSchema, type LlmConfig } from "@/lib/api/schemas"
 import { AuthProvider } from "@/lib/auth/auth-context"
 import SettingsRoute from "@/routes/settings"
 
@@ -44,7 +44,7 @@ const settings: Record<string, unknown> = {
   openrouter_api_key: "sk-or-secret",
 }
 
-const llmConfig = {
+const llmConfig: LlmConfig = {
   provider: "litellm",
   api_key: "••••••••",
   model: "codasaurus-review",
@@ -170,6 +170,7 @@ function stubApi(
     isOperator?: boolean
     settings?: Record<string, unknown>
     deleteStatus?: number
+    llmConfig?: LlmConfig
   } = {}
 ) {
   const role = options.role ?? "owner"
@@ -191,7 +192,7 @@ function stubApi(
       )
     }
     if (url.startsWith("/api/setup/llm") && method === "GET") {
-      return Promise.resolve(jsonResponse(llmConfig))
+      return Promise.resolve(jsonResponse(options.llmConfig ?? llmConfig))
     }
     if (url === "/api/setup/llm" && method === "POST") {
       return Promise.resolve(jsonResponse({ status: "ok" }))
@@ -377,6 +378,49 @@ describe("settings", () => {
 
     expect(screen.getByRole("button", { name: "Save configuration" })).toBeDisabled()
     expect(screen.getByText(/Enter the provider API key/)).toBeInTheDocument()
+  })
+
+  it("re-enables a disabled provider with a new key", async () => {
+    const disabled: LlmConfig = {
+      ...llmConfig,
+      provider: "disabled",
+      api_key: null,
+      upstream_provider: "openrouter",
+      upstream_model: "openai/gpt-5",
+      providers: [{ id: "anthropic", name: "Anthropic" }],
+    }
+    const fetchMock = stubApi({ llmConfig: disabled })
+    renderSettings()
+
+    await screen.findByLabelText("Public URL")
+    fireEvent.click(screen.getByRole("tab", { name: "LLM" }))
+
+    expect(await screen.findByText("Inference is disabled")).toBeInTheDocument()
+    const save = screen.getByRole("button", { name: "Save configuration" })
+    expect(save).toBeDisabled()
+
+    fireEvent.click(screen.getByRole("combobox", { name: "Provider" }))
+    fireEvent.click(await screen.findByRole("option", { name: "Anthropic" }))
+    expect(screen.getByLabelText("API key")).toHaveAttribute("placeholder", "Enter the provider API key")
+    fireEvent.change(screen.getByLabelText("API key"), {
+      target: { value: "sk-ant-test" },
+    })
+    expect(save).toBeEnabled()
+
+    fireEvent.click(save)
+
+    await waitFor(() => {
+      const post = fetchMock.mock.calls.find(
+        ([url, init]) => url === "/api/setup/llm" && init?.method === "POST"
+      )
+      expect(post).toBeDefined()
+      expect(JSON.parse(String(post?.[1]?.body))).toMatchObject({
+        provider: "litellm",
+        upstream_provider: "anthropic",
+        upstream_model: "openai/gpt-5",
+        api_key: "sk-ant-test",
+      })
+    })
   })
 
   it("warns instead of submitting a starred draft", async () => {

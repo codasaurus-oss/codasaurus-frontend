@@ -306,7 +306,9 @@ describe("reviews list", () => {
     const fetchMock = stubApi()
     renderReviews()
 
-    expect(await screen.findByRole("link", { name: "#7" })).toBeInTheDocument()
+    expect(
+      await screen.findByRole("link", { name: "#7 Harden auth" })
+    ).toBeInTheDocument()
     fireEvent.click(screen.getByLabelText("Go to next page"))
 
     await waitFor(() => {
@@ -315,8 +317,41 @@ describe("reviews list", () => {
       )
       expect(next).toBeDefined()
     })
-    expect(await screen.findByRole("link", { name: "#8" })).toBeInTheDocument()
+    expect(
+      await screen.findByRole("link", { name: "#8 Harden auth" })
+    ).toBeInTheDocument()
   })
+
+  it("shows the PR title beside the number", async () => {
+    stubApi()
+    renderReviews()
+
+    const link = await screen.findByRole("link", { name: "#7 Harden auth" })
+    expect(link).toHaveTextContent("#7 Harden auth")
+    expect(link.querySelector("span")).toHaveAttribute("title", "Harden auth")
+    expect(link.querySelector("span")).toHaveClass("truncate")
+  })
+
+  it.each([null, ""])(
+    "falls back to a placeholder title when pr_title is %j",
+    async (pr_title) => {
+      stubApi({
+        reviews: {
+          reviews: [{ ...review, pr_title }],
+          total: 1,
+          total_pages: 1,
+          limit: 20,
+          offset: 0,
+        },
+      })
+      renderReviews()
+
+      const link = await screen.findByRole("link", {
+        name: "#7 Untitled pull request",
+      })
+      expect(link.querySelector("span")).not.toHaveAttribute("title")
+    }
+  )
 
   it("shows an empty state when no reviews exist", async () => {
     stubApi({
@@ -331,7 +366,9 @@ describe("reviews list", () => {
     const fetchMock = stubApi()
     renderReviews()
 
-    expect(await screen.findByRole("link", { name: "#7" })).toBeInTheDocument()
+    expect(
+      await screen.findByRole("link", { name: "#7 Harden auth" })
+    ).toBeInTheDocument()
 
     await chooseFilter("Filter by repository", "acme/web")
     await waitFor(() => {

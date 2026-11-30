@@ -160,115 +160,129 @@ function UsersRoute() {
         </TabsList>
 
         <TabsContent value="users">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Email</TableHead>
-                <TableHead>Role</TableHead>
-                <TableHead>Provider</TableHead>
-                <TableHead>Bootstrap</TableHead>
-                <TableHead>Created</TableHead>
-                {isOwner ? (
-                  <TableHead className="text-right">Actions</TableHead>
-                ) : null}
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {roster.map((member) => {
-                const isSelf = member.email === user?.email
-                const isLastOwner =
-                  member.role === "owner" && ownerCount <= 1
-                const canTransferBootstrap =
-                  isOwner &&
-                  Boolean(user?.is_bootstrap) &&
-                  !member.is_bootstrap &&
-                  member.role === "owner"
-                const canRemove =
-                  !member.is_bootstrap && !isSelf && !isLastOwner
-                return (
-                  <TableRow key={member.id}>
-                    <TableCell className="font-medium">
-                      {member.email}
-                    </TableCell>
-                    <TableCell>
-                      {isOwner ? (
-                        <Select
-                          items={roleItems}
-                          value={member.role}
-                          disabled={isLastOwner}
-                          onValueChange={(value) => {
-                            if (value && value !== member.role) {
-                              setRoleChange({
-                                user: member,
-                                role: value as Role,
-                              })
-                            }
-                          }}
-                        >
-                          <SelectTrigger
-                            aria-label={`Role for ${member.email}`}
-                            className="w-32"
-                          >
-                            <SelectValue />
-                          </SelectTrigger>
-                          <SelectContent>
-                            {roleItems.map((item) => (
-                              <SelectItem key={item.value} value={item.value}>
-                                {item.label}
-                              </SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
-                      ) : (
-                        <Badge variant="outline">
-                          {roleLabel(member.role)}
-                        </Badge>
-                      )}
-                    </TableCell>
-                    <TableCell className="text-muted-foreground capitalize">
-                      {member.auth_provider}
-                    </TableCell>
-                    <TableCell>
-                      {member.is_bootstrap ? (
-                        <Badge>Bootstrap</Badge>
-                      ) : (
-                        <span className="text-muted-foreground">—</span>
-                      )}
-                    </TableCell>
-                    <TableCell className="text-muted-foreground">
-                      {formatWhen(member.created_at)}
-                    </TableCell>
-                    {isOwner ? (
-                      <TableCell className="text-right">
-                        <div className="flex justify-end gap-1">
-                          {canTransferBootstrap ? (
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              aria-label={`Transfer bootstrap to ${member.email}`}
-                              onClick={() => setTransferTarget(member)}
-                            >
-                              Transfer bootstrap
-                            </Button>
-                          ) : null}
-                          {canRemove ? (
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              aria-label={`Remove ${member.email}`}
-                              onClick={() => setDeleteTarget(member)}
-                            >
-                              Remove
-                            </Button>
-                          ) : null}
-                        </div>
+          {roster.length === 0 ? (
+            <Empty className="border">
+              <EmptyHeader>
+                <EmptyMedia variant="icon">
+                  <UserPlusIcon />
+                </EmptyMedia>
+                <EmptyTitle>No users</EmptyTitle>
+                <EmptyDescription>
+                  Users appear here once they sign in or accept an invite.
+                </EmptyDescription>
+              </EmptyHeader>
+            </Empty>
+          ) : (
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Email</TableHead>
+                  <TableHead>Role</TableHead>
+                  <TableHead>Provider</TableHead>
+                  <TableHead>Bootstrap</TableHead>
+                  <TableHead>Created</TableHead>
+                  {isOwner ? (
+                    <TableHead className="text-right">Actions</TableHead>
+                  ) : null}
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {roster.map((member) => {
+                  const isSelf = member.email === user?.email
+                  const isLastOwner =
+                    member.role === "owner" && ownerCount <= 1
+                  const canTransferBootstrap =
+                    isOwner &&
+                    Boolean(user?.is_bootstrap) &&
+                    !member.is_bootstrap &&
+                    member.role === "owner"
+                  const canRemove =
+                    !member.is_bootstrap && !isSelf && !isLastOwner
+                  return (
+                    <TableRow key={member.id}>
+                      <TableCell className="font-medium">
+                        {member.email}
                       </TableCell>
-                    ) : null}
-                  </TableRow>
-                )
-              })}
-            </TableBody>
-          </Table>
+                      <TableCell>
+                        {isOwner ? (
+                          <Select
+                            items={roleItems}
+                            value={member.role}
+                            disabled={isLastOwner}
+                            onValueChange={(value) => {
+                              if (value && value !== member.role) {
+                                setRoleChange({
+                                  user: member,
+                                  role: value as Role,
+                                })
+                              }
+                            }}
+                          >
+                            <SelectTrigger
+                              aria-label={`Role for ${member.email}`}
+                              className="w-32"
+                            >
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                              {roleItems.map((item) => (
+                                <SelectItem key={item.value} value={item.value}>
+                                  {item.label}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        ) : (
+                          <Badge variant="outline">
+                            {roleLabel(member.role)}
+                          </Badge>
+                        )}
+                      </TableCell>
+                      <TableCell className="text-muted-foreground capitalize">
+                        {member.auth_provider}
+                      </TableCell>
+                      <TableCell>
+                        {member.is_bootstrap ? (
+                          <Badge>Bootstrap</Badge>
+                        ) : (
+                          <span className="text-muted-foreground">—</span>
+                        )}
+                      </TableCell>
+                      <TableCell className="text-muted-foreground">
+                        {formatWhen(member.created_at)}
+                      </TableCell>
+                      {isOwner ? (
+                        <TableCell className="text-right">
+                          <div className="flex justify-end gap-1">
+                            {canTransferBootstrap ? (
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                aria-label={`Transfer bootstrap to ${member.email}`}
+                                onClick={() => setTransferTarget(member)}
+                              >
+                                Transfer bootstrap
+                              </Button>
+                            ) : null}
+                            {canRemove ? (
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                aria-label={`Remove ${member.email}`}
+                                onClick={() => setDeleteTarget(member)}
+                              >
+                                Remove
+                              </Button>
+                            ) : null}
+                          </div>
+                        </TableCell>
+                      ) : null}
+                    </TableRow>
+                  )
+                })}
+              </TableBody>
+            </Table>
+          )}
         </TabsContent>
 
         {canInvite ? (

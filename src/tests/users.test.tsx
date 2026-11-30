@@ -83,6 +83,7 @@ function stubApi(
     invites?: object[]
     deleteStatus?: number
     passwordStatus?: number
+    logoutStatus?: number
   } = {}
 ) {
   const role = options.role ?? "owner"
@@ -101,6 +102,14 @@ function stubApi(
           },
         })
       )
+    }
+    if (url === "/api/auth/logout" && method === "POST") {
+      if (options.logoutStatus && options.logoutStatus !== 200) {
+        return Promise.resolve(
+          jsonResponse({ error: "Could not sign out" }, options.logoutStatus)
+        )
+      }
+      return Promise.resolve(jsonResponse({ status: "ok" }))
     }
     if (url === "/api/users" && method === "GET") {
       return Promise.resolve(jsonResponse({ users: options.users ?? roster }))
@@ -179,8 +188,11 @@ function renderUsers() {
   return queryClient
 }
 
-function renderHeader(authProvider: "local" | "oidc") {
-  stubApi({ role: "owner", authProvider })
+function renderHeader(
+  authProvider: "local" | "oidc",
+  options: { logoutStatus?: number } = {}
+) {
+  stubApi({ role: "owner", authProvider, ...options })
   vi.stubGlobal(
     "matchMedia",
     vi.fn().mockReturnValue({
@@ -513,6 +525,46 @@ describe("users", () => {
     expect(
       screen.queryByRole("button", { name: "Remove owner@example.com" })
     ).toBeNull()
+  })
+
+  it("shows an empty state when the roster has no users", async () => {
+    stubApi({ role: "owner", users: [] })
+    renderUsers()
+
+    expect(await screen.findByText("No users")).toBeInTheDocument()
+    expect(
+      screen.getByText(
+        "Users appear here once they sign in or accept an invite."
+      )
+    ).toBeInTheDocument()
+  })
+})
+
+describe("logout", () => {
+  it("keeps the session and warns when the server rejects it", async () => {
+    renderHeader("local", { logoutStatus: 500 })
+    await openAccountMenu()
+
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Log out" }))
+
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith(
+        "Could not sign out. You are still signed in."
+      )
+    )
+    expect(screen.getByRole("button", { name: "Account" })).toBeInTheDocument()
+  })
+
+  it("clears the session when the server says it is already gone", async () => {
+    renderHeader("local", { logoutStatus: 401 })
+    await openAccountMenu()
+
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Log out" }))
+
+    await waitFor(() =>
+      expect(screen.queryByRole("button", { name: "Account" })).toBeNull()
+    )
+    expect(toast.error).not.toHaveBeenCalled()
   })
 })
 

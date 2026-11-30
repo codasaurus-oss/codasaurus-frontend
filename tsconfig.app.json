@@ -26,5 +26,7 @@
     "erasableSyntaxOnly": true,
     "noFallthroughCasesInSwitch": true
   },
-  "include": ["src"]
+  "include": ["src"],
+  // Real E2E files use Node globals and are typechecked by Playwright, not the app build.
+  "exclude": ["src/tests/e2e-real"]
 }

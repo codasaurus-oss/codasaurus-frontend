@@ -8,7 +8,7 @@ export default defineConfig(
     test: {
       environment: "jsdom",
       setupFiles: "./src/tests/setup.ts",
-      exclude: [...configDefaults.exclude, "src/tests/e2e/**"],
+      exclude: [...configDefaults.exclude, "src/tests/e2e/**", "src/tests/e2e-real/**"],
     },
   })
 )

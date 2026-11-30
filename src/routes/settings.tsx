@@ -292,7 +292,9 @@ function LlmCard() {
   const cheapValue = draftCheap ?? originalCheap
   const embeddingValue = draftEmbedding ?? originalEmbedding
   const disabledProvider = config.data?.provider === "disabled"
+  // A disabled provider keeps no stored key, so re-enabling it needs the full configuration.
   const changed =
+    disabledProvider ||
     (draftProvider !== null && draftProvider !== originalProvider) ||
     (draftReview !== null && draftReview !== originalReview) ||
     (draftCheap !== null && draftCheap !== originalCheap) ||
@@ -409,7 +411,8 @@ function LlmCard() {
           <Alert>
             <AlertTitle>Inference is disabled</AlertTitle>
             <AlertDescription>
-              Enable inference during setup before changing provider or models.
+              Select a provider and models below, then enter the provider API
+              key to turn inference back on.
             </AlertDescription>
           </Alert>
         ) : null}
@@ -438,7 +441,11 @@ function LlmCard() {
             <SecretInput
               id="settings-llm-api-key"
               label="API key"
-              placeholder="Leave blank to keep the stored key"
+              placeholder={
+                config.data?.api_key
+                  ? "Leave blank to keep the stored key"
+                  : "Enter the provider API key"
+              }
               value={apiKey}
               onChange={setApiKey}
             />
@@ -497,7 +504,6 @@ function LlmCard() {
         <Button
           onClick={() => save.mutate()}
           disabled={
-            disabledProvider ||
             !selectedProvider ||
             !reviewValue ||
             (changed && !apiKey.trim()) ||

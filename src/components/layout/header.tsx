@@ -49,6 +49,7 @@ import { SidebarTrigger } from "@/components/ui/sidebar"
 import { ChangePasswordDialog } from "@/features/users/change-password-dialog"
 import { organizationsQueryOptions } from "@/lib/api/queries"
 import { apiFetch } from "@/lib/api/client"
+import { ApiError } from "@/lib/api/errors"
 import { useAuth } from "@/lib/auth/auth-context"
 import { roleLabel } from "@/lib/auth/roles"
 import { useTheme, type Theme } from "@/lib/theme/theme-provider"
@@ -95,11 +96,15 @@ function Header() {
   async function logout() {
     try {
       await apiFetch("/api/auth/logout", { method: "POST" })
-    } catch {
-      toast.error("Could not sign out on the server. You may still be signed in here.")
-    } finally {
-      // The guard redirects to login once the local user is cleared.
       setUser(null)
+    } catch (error) {
+      // A rejected logout means the session is already gone; anything else
+      // leaves the user signed in and says so.
+      if (error instanceof ApiError && error.status === 401) {
+        setUser(null)
+        return
+      }
+      toast.error("Could not sign out. You are still signed in.")
     }
   }
 
