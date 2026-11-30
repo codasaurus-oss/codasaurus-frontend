@@ -1,0 +1,81 @@
+# Real-backend browser E2E
+
+The default Playwright suite (`playwright.config.ts`, `src/tests/e2e`) stubs every
+`/api/**` call. It proves UI behavior but would still pass if the backend were
+deleted. This suite drives a real browser against the real Rust binary, real
+PostgreSQL and Redis, with **no** API mocking.
+
+## What it proves
+
+`src/tests/e2e-real/critical-journey.real.spec.ts` covers the P0 sign-in journey:
+
+1. `global-setup.ts` creates the first owner through the real bootstrap path
+   (`POST /api/setup/admin` with `x-bootstrap-secret`) on a fresh database. No
+   password hash is inserted and no test-only auth bypass is added.
+2. Chromium opens the built SPA served by the backend itself, submits the real
+   login form and asserts that `POST /api/auth/login` returned 200.
+3. It asserts the `codasaurus_session` cookie exists, the authenticated shell
+   renders (`Dashboard` heading), and `GET /api/auth/me` reflects that owner.
+4. A negative control submits a wrong password, asserts a 401, an error alert,
+   and no session cookie.
+
+The spec logs every same-origin HTTP call it makes so a run shows that real API
+requests — not stubs — occurred.
+
+## Prerequisites
+
+- PostgreSQL with the schema applied on first boot (the backend runs migrations
+  itself) and Redis reachable.
+- `cargo build --locked` at the repository root (the binary serves the SPA from
+  this submodule's `dist/`).
+- `npm run build` in this directory.
+- A **disposable** database. Do not point `DATABASE_URL` at a live instance.
+
+Environment variables read by the config:
+
+| Variable | Meaning | Default |
+| --- | --- | --- |
+| `DATABASE_URL` | Disposable Postgres DSN used by the backend process | required |
+| `REDIS_URL` | Redis DSN used by the backend process | required |
+| `E2E_BASE_URL` | Origin the browser and backend use | `http://127.0.0.1:3123` |
+| `E2E_OWNER_EMAIL` | First owner's email | `e2e-owner@example.com` |
+| `E2E_OWNER_PASSWORD` | First owner's password (>=10 chars) | `e2e-owner-password` |
+| `CODASAURUS_BOOTSTRAP_SECRET` | One-time first-owner secret (>=16 chars) | `local-e2e-bootstrap-secret` |
+| `SKIP_E2E_WEBSERVER` | If set, do not start the backend (for the server-down check) | unset |
+
+The config passes `PUBLIC_URL=http://...` and `CODASAURUS_INSECURE_COOKIES=1` to
+the backend so the browser keeps the session cookie over plain HTTP. It never
+modifies application source.
+
+## Run locally
+
+```bash
+# From the repository root: build the Rust binary and the SPA.
+cargo build --locked
+cd codasaurus-frontend
+npm run build
+
+# Point at a disposable database; the backend creates the schema on boot.
+export DATABASE_URL='postgres://codasaurus:<password>@127.0.0.1:55432/codasaurus_e2e_real'
+export REDIS_URL='redis://127.0.0.1:6379'
+
+# Playwright starts the backend, waits for /health/ready, seeds the owner and
+# runs both tests.
+npx playwright test --config playwright.real.config.ts
+```
+
+To prove the suite is really exercising a backend, run it with no server:
+
+```bash
+SKIP_E2E_WEBSERVER=1 E2E_BASE_URL=http://127.0.0.1:3199 \
+  npx playwright test --config playwright.real.config.ts
+```
+
+Both tests must fail with `page.goto: net::ERR_CONNECTION_REFUSED`. A green run
+with the backend down would mean the suite is still mocked.
+
+## Scope limits
+
+Only local password auth is covered; OIDC/ZITADEL, GitHub sync, review execution
+and HTTPS cookie behavior are out of scope here. Existing mocked E2E and Vitest
+suites remain unchanged and run separately.
