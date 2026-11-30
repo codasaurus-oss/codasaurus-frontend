@@ -49,7 +49,6 @@ const BOOLEAN_KEYS = new Set([
   "secure_cookies",
   "offline_mode",
   "oidc_allow_open_join",
-  "oidc_allow_unverified_email",
   "oidc_allow_public_client",
   "request_reviewers",
   "create_check_run",
