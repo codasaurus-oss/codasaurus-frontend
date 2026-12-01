@@ -177,7 +177,6 @@ const onboardingStatusSchema = z
     mode: z.enum(["saas", "self-hosted"]).optional(),
     has_workspace: z.boolean().optional(),
     github_connected: z.boolean().optional(),
-    password_login_enabled: z.boolean().optional(),
   })
   .passthrough()
 

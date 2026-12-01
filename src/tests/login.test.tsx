@@ -13,10 +13,19 @@ const user = {
   is_bootstrap: false,
 }
 
-const GITHUB_ENABLED = { enabled: true, provider: "github" }
-const GITHUB_DISABLED = { enabled: false }
-const PASSWORD_ENABLED = { password_login_enabled: true }
-const PASSWORD_DISABLED = { password_login_enabled: false }
+// Payloads for the public GET /api/auth/oidc/status.
+const OIDC_GITHUB_AND_PASSWORD = {
+  enabled: true,
+  provider: "github",
+  local_password_enabled: true,
+}
+const OIDC_GITHUB_ONLY = {
+  enabled: true,
+  provider: "github",
+  local_password_enabled: false,
+}
+const OIDC_PASSWORD_ONLY = { enabled: false, local_password_enabled: true }
+const OIDC_NOTHING = { enabled: false, local_password_enabled: false }
 
 function jsonResponse(body: unknown, init: ResponseInit = {}) {
   return new Response(JSON.stringify(body), {
@@ -28,21 +37,13 @@ function jsonResponse(body: unknown, init: ResponseInit = {}) {
 
 function stubFetch(
   handler: (url: string, init?: RequestInit) => Response,
-  oidcStatus: unknown,
-  onboardingStatus: unknown
+  oidcStatus: unknown
 ) {
   const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input)
     if (url.includes("/api/auth/oidc/status")) {
       return Promise.resolve(
         oidcStatus instanceof Response ? oidcStatus : jsonResponse(oidcStatus)
-      )
-    }
-    if (url.includes("/api/onboarding/status")) {
-      return Promise.resolve(
-        onboardingStatus instanceof Response
-          ? onboardingStatus
-          : jsonResponse(onboardingStatus)
       )
     }
     return Promise.resolve(handler(url, init))
@@ -88,11 +89,7 @@ afterEach(() => {
 
 describe("login route", () => {
   it("shows the SSO link when OIDC is enabled", async () => {
-    stubFetch(
-      () => authenticatedResponse(false),
-      GITHUB_ENABLED,
-      PASSWORD_ENABLED
-    )
+    stubFetch(() => authenticatedResponse(false), OIDC_GITHUB_AND_PASSWORD)
     renderLogin(newClient())
 
     expect(
@@ -101,11 +98,7 @@ describe("login route", () => {
   })
 
   it("hides the SSO link when OIDC is disabled", async () => {
-    stubFetch(
-      () => authenticatedResponse(false),
-      GITHUB_DISABLED,
-      PASSWORD_ENABLED
-    )
+    stubFetch(() => authenticatedResponse(false), OIDC_PASSWORD_ONLY)
     const client = newClient()
     renderLogin(client)
 
@@ -116,11 +109,7 @@ describe("login route", () => {
   })
 
   it("links to GitHub sign-in when OIDC is enabled", async () => {
-    stubFetch(
-      () => authenticatedResponse(false),
-      GITHUB_ENABLED,
-      PASSWORD_DISABLED
-    )
+    stubFetch(() => authenticatedResponse(false), OIDC_GITHUB_ONLY)
     renderLogin(newClient())
 
     expect(
@@ -129,11 +118,7 @@ describe("login route", () => {
   })
 
   it("disables GitHub sign-in when OIDC is not configured", async () => {
-    stubFetch(
-      () => authenticatedResponse(false),
-      GITHUB_DISABLED,
-      PASSWORD_ENABLED
-    )
+    stubFetch(() => authenticatedResponse(false), OIDC_PASSWORD_ONLY)
     const client = newClient()
     renderLogin(client)
 
@@ -149,8 +134,7 @@ describe("login route", () => {
   it("offers a retry when the sign-in status request fails", async () => {
     const fetchMock = stubFetch(
       () => authenticatedResponse(false),
-      jsonResponse({ error: "Not found" }, { status: 404 }),
-      PASSWORD_ENABLED
+      jsonResponse({ error: "Not found" }, { status: 404 })
     )
     renderLogin(newClient())
 
@@ -176,8 +160,7 @@ describe("login route", () => {
         }
         return authenticatedResponse(false)
       },
-      GITHUB_DISABLED,
-      PASSWORD_ENABLED
+      OIDC_PASSWORD_ONLY
     )
     renderLogin(newClient())
 
@@ -203,8 +186,7 @@ describe("login route", () => {
         }
         return authenticatedResponse(false)
       },
-      GITHUB_DISABLED,
-      PASSWORD_ENABLED
+      OIDC_PASSWORD_ONLY
     )
     renderLogin(newClient())
 
@@ -224,11 +206,7 @@ describe("login route", () => {
   })
 
   it("associates field errors with their inputs", async () => {
-    stubFetch(
-      () => authenticatedResponse(false),
-      GITHUB_DISABLED,
-      PASSWORD_ENABLED
-    )
+    stubFetch(() => authenticatedResponse(false), OIDC_PASSWORD_ONLY)
     renderLogin(newClient())
 
     fireEvent.click(await screen.findByRole("button", { name: "Sign in" }))
@@ -253,8 +231,7 @@ describe("login route", () => {
         }
         return authenticatedResponse(authenticated)
       },
-      GITHUB_DISABLED,
-      PASSWORD_ENABLED
+      OIDC_PASSWORD_ONLY
     )
     renderLogin(newClient(), "/app/reviews")
 
@@ -270,11 +247,7 @@ describe("login route", () => {
   })
 
   it("shows the GitHub-only sign-in framing without a password form", async () => {
-    stubFetch(
-      () => authenticatedResponse(false),
-      GITHUB_ENABLED,
-      PASSWORD_DISABLED
-    )
+    stubFetch(() => authenticatedResponse(false), OIDC_GITHUB_ONLY)
     const client = newClient()
     renderLogin(client)
 
@@ -291,12 +264,8 @@ describe("login route", () => {
     expect(screen.queryByText("or")).toBeNull()
   })
 
-  it("keeps the password form when onboarding reports password login enabled", async () => {
-    stubFetch(
-      () => authenticatedResponse(false),
-      GITHUB_DISABLED,
-      PASSWORD_ENABLED
-    )
+  it("keeps the password form when OIDC reports local password login enabled", async () => {
+    stubFetch(() => authenticatedResponse(false), OIDC_PASSWORD_ONLY)
     renderLogin(newClient())
 
     expect(await screen.findByLabelText("Email")).toBeInTheDocument()
@@ -304,12 +273,8 @@ describe("login route", () => {
     expect(screen.getByText("or")).toBeInTheDocument()
   })
 
-  it("hides the password form when onboarding reports password login disabled", async () => {
-    stubFetch(
-      () => authenticatedResponse(false),
-      GITHUB_DISABLED,
-      PASSWORD_DISABLED
-    )
+  it("hides the password form when OIDC reports local password login disabled", async () => {
+    stubFetch(() => authenticatedResponse(false), OIDC_NOTHING)
     const client = newClient()
     renderLogin(client)
 
@@ -318,12 +283,23 @@ describe("login route", () => {
     expect(screen.queryByLabelText("Password")).toBeNull()
   })
 
-  it("points at the missing configuration without password advice", async () => {
-    stubFetch(
+  it("renders the password form anonymously without an onboarding status call", async () => {
+    const fetchMock = stubFetch(
       () => authenticatedResponse(false),
-      GITHUB_DISABLED,
-      PASSWORD_DISABLED
+      OIDC_PASSWORD_ONLY
     )
+    renderLogin(newClient())
+
+    expect(await screen.findByLabelText("Email")).toBeInTheDocument()
+    expect(
+      fetchMock.mock.calls.some((call) =>
+        String(call[0]).includes("/api/onboarding/status")
+      )
+    ).toBe(false)
+  })
+
+  it("points at the missing configuration without password advice", async () => {
+    stubFetch(() => authenticatedResponse(false), OIDC_NOTHING)
     renderLogin(newClient())
 
     const alert = await screen.findByRole("alert")
@@ -339,11 +315,7 @@ describe("login route", () => {
   })
 
   it("says the first GitHub sign-in creates the account", async () => {
-    stubFetch(
-      () => authenticatedResponse(false),
-      GITHUB_DISABLED,
-      PASSWORD_ENABLED
-    )
+    stubFetch(() => authenticatedResponse(false), OIDC_PASSWORD_ONLY)
     renderLogin(newClient())
 
     expect(

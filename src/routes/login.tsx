@@ -6,10 +6,7 @@ import { LoginForm } from "@/components/login-form"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { Separator } from "@/components/ui/separator"
-import {
-  oidcStatusQueryOptions,
-  onboardingStatusQueryOptions,
-} from "@/lib/api/queries"
+import { oidcStatusQueryOptions } from "@/lib/api/queries"
 
 const DEFAULT_ROUTE = "/app/dashboard"
 
@@ -28,7 +25,6 @@ function intendedRoute(state: unknown) {
 function LoginRoute() {
   const location = useLocation()
   const oidc = useQuery(oidcStatusQueryOptions)
-  const onboarding = useQuery(onboardingStatusQueryOptions)
   const githubEnabled = oidc.data?.enabled === true
 
   return (
@@ -78,7 +74,7 @@ function LoginRoute() {
                 </AlertDescription>
               </Alert>
             ) : null}
-            {onboarding.data?.password_login_enabled === true ? (
+            {oidc.data?.local_password_enabled === true ? (
               <>
                 <div className="flex items-center gap-3">
                   <Separator className="flex-1" />
