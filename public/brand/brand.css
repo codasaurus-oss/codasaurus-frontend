@@ -1,9 +1,0 @@
-/* Codasaurus primary identity */
-:root {
-  --coda-black: #141414;
-  --coda-red: #E00208;
-  --coda-white: #FFFFFF;
-  --coda-logo-foreground: var(--coda-black);
-  --coda-font-sans: Inter, Geist, system-ui, sans-serif;
-  --coda-font-mono: "JetBrains Mono", ui-monospace, monospace;
-}
