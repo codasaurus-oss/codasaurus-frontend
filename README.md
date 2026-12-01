@@ -1,3 +1,10 @@
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="public/brand/dark/logo.svg">
+    <img src="public/brand/light/logo.svg" alt="Codasaurus" width="200">
+  </picture>
+</p>
+
 # Codasaurus Dashboard
 
 Web dashboard for [Codasaurus](https://github.com/codasaurus-oss/codasaurus), a Rust
