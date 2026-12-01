@@ -22,11 +22,20 @@ function jsonResponse(body: unknown, init: ResponseInit = {}) {
 }
 
 function stubFetch(
-  handler: (url: string, init?: RequestInit) => Response
+  handler: (url: string, init?: RequestInit) => Response,
+  githubStatus: unknown = { enabled: false, password_login_enabled: true }
 ) {
-  const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) =>
-    Promise.resolve(handler(String(input), init))
-  )
+  const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+    const url = String(input)
+    if (url.includes("/api/auth/github/status")) {
+      return Promise.resolve(
+        githubStatus instanceof Response
+          ? githubStatus
+          : jsonResponse(githubStatus)
+      )
+    }
+    return Promise.resolve(handler(url, init))
+  })
   vi.stubGlobal("fetch", fetchMock)
   return fetchMock
 }
@@ -194,5 +203,141 @@ describe("login route", () => {
     fireEvent.click(screen.getByRole("button", { name: "Sign in" }))
 
     expect(await screen.findByText("reviews destination")).toBeInTheDocument()
+  })
+
+  it("links to GitHub sign-in when the GitHub app is configured", async () => {
+    stubFetch(
+      (url) => {
+        if (url.includes("/api/auth/oidc/status")) {
+          return jsonResponse({ enabled: false })
+        }
+        return authenticatedResponse(false)
+      },
+      { enabled: true, password_login_enabled: true }
+    )
+    renderLogin(newClient())
+
+    expect(
+      await screen.findByRole("link", { name: "Continue with GitHub" })
+    ).toHaveAttribute("href", "/api/auth/github/login")
+  })
+
+  it("disables GitHub sign-in when OAuth is not configured", async () => {
+    stubFetch(
+      (url) => {
+        if (url.includes("/api/auth/oidc/status")) {
+          return jsonResponse({ enabled: false })
+        }
+        return authenticatedResponse(false)
+      },
+      { enabled: false, password_login_enabled: true }
+    )
+    renderLogin(newClient())
+
+    expect(
+      await screen.findByText("GitHub sign-in is not configured")
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole("button", { name: "Continue with GitHub" })
+    ).toBeDisabled()
+  })
+
+  it("shows the GitHub-only sign-in framing without a password form", async () => {
+    const client = newClient()
+    stubFetch(
+      (url) => {
+        if (url.includes("/api/auth/oidc/status")) {
+          return jsonResponse({ enabled: false })
+        }
+        return authenticatedResponse(false)
+      },
+      { enabled: true, password_login_enabled: false }
+    )
+    renderLogin(client)
+
+    expect(
+      await screen.findByRole("link", { name: "Continue with GitHub" })
+    ).toHaveAttribute("href", "/api/auth/github/login")
+    expect(
+      screen.getByText("Sign in or sign up with GitHub")
+    ).toBeInTheDocument()
+
+    await waitFor(() => expect(client.isFetching()).toBe(0))
+    expect(screen.queryByLabelText("Email")).toBeNull()
+    expect(screen.queryByLabelText("Password")).toBeNull()
+    expect(screen.queryByText("or")).toBeNull()
+  })
+
+  it("keeps the password form when password login is enabled", async () => {
+    stubFetch(
+      (url) => {
+        if (url.includes("/api/auth/oidc/status")) {
+          return jsonResponse({ enabled: false })
+        }
+        return authenticatedResponse(false)
+      },
+      { enabled: true, password_login_enabled: true }
+    )
+    renderLogin(newClient())
+
+    expect(await screen.findByLabelText("Email")).toBeInTheDocument()
+    expect(screen.getByLabelText("Password")).toBeInTheDocument()
+    expect(screen.getByText("or")).toBeInTheDocument()
+  })
+
+  it("points at the OAuth environment variables without password advice", async () => {
+    stubFetch(
+      (url) => {
+        if (url.includes("/api/auth/oidc/status")) {
+          return jsonResponse({ enabled: false })
+        }
+        return authenticatedResponse(false)
+      },
+      { enabled: false, password_login_enabled: false }
+    )
+    renderLogin(newClient())
+
+    const alert = await screen.findByRole("alert")
+    expect(alert).toHaveTextContent("GitHub sign-in is not configured")
+    expect(alert).toHaveTextContent("GITHUB_OAUTH_CLIENT_ID")
+    expect(alert).toHaveTextContent("GITHUB_OAUTH_CLIENT_SECRET")
+    expect(alert).not.toHaveTextContent(/password/i)
+    expect(
+      screen.getByRole("button", { name: "Continue with GitHub" })
+    ).toBeDisabled()
+    expect(screen.queryByLabelText("Email")).toBeNull()
+    expect(screen.queryByLabelText("Password")).toBeNull()
+  })
+
+  it("falls back to password login when the GitHub status request fails", async () => {
+    stubFetch(
+      (url) => {
+        if (url.includes("/api/auth/oidc/status")) {
+          return jsonResponse({ enabled: false })
+        }
+        return authenticatedResponse(false)
+      },
+      jsonResponse({ error: "Not found" }, { status: 404 })
+    )
+    renderLogin(newClient())
+
+    expect(await screen.findByLabelText("Email")).toBeInTheDocument()
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "GitHub sign-in is unavailable"
+    )
+  })
+
+  it("says the first GitHub sign-in creates the account", async () => {
+    stubFetch((url) => {
+      if (url.includes("/api/auth/oidc/status")) {
+        return jsonResponse({ enabled: false })
+      }
+      return authenticatedResponse(false)
+    })
+    renderLogin(newClient())
+
+    expect(
+      await screen.findByText(/no separate signup form/)
+    ).toBeInTheDocument()
   })
 })

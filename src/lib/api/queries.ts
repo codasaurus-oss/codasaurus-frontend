@@ -3,6 +3,7 @@ import { keepPreviousData, queryOptions } from "@tanstack/react-query"
 import { apiFetch } from "@/lib/api/client"
 import {
   auditResponseSchema,
+  githubOAuthStatusSchema,
   githubSettingsSchema,
   healthResponseSchema,
   inviteInfoSchema,
@@ -11,6 +12,8 @@ import {
   llmConfigSchema,
   mcpServersResponseSchema,
   oidcStatusSchema,
+  onboardingReposResponseSchema,
+  onboardingStatusSchema,
   organizationsResponseSchema,
   repoListSchema,
   repoSchema,
@@ -34,6 +37,9 @@ type ReviewFilters = {
 const queryKeys = {
   health: ["health"] as const,
   oidcStatus: ["auth", "oidc-status"] as const,
+  githubOAuthStatus: ["auth", "github-status"] as const,
+  onboardingStatus: ["onboarding", "status"] as const,
+  onboardingRepos: ["onboarding", "repos"] as const,
   invite: (token: string) => ["invites", "detail", token] as const,
   setupStatus: ["setup", "status"] as const,
   stats: ["stats"] as const,
@@ -67,6 +73,30 @@ const oidcStatusQueryOptions = queryOptions({
   queryKey: queryKeys.oidcStatus,
   queryFn: () => apiFetch("/api/auth/oidc/status", undefined, oidcStatusSchema),
   staleTime: 300_000,
+})
+
+const githubOAuthStatusQueryOptions = queryOptions({
+  queryKey: queryKeys.githubOAuthStatus,
+  queryFn: () =>
+    apiFetch("/api/auth/github/status", undefined, githubOAuthStatusSchema),
+  staleTime: 300_000,
+  retry: false,
+})
+
+const onboardingStatusQueryOptions = queryOptions({
+  queryKey: queryKeys.onboardingStatus,
+  queryFn: () =>
+    apiFetch("/api/onboarding/status", undefined, onboardingStatusSchema),
+  staleTime: 30_000,
+  retry: false,
+})
+
+const onboardingReposQueryOptions = queryOptions({
+  queryKey: queryKeys.onboardingRepos,
+  queryFn: () =>
+    apiFetch("/api/onboarding/repos", undefined, onboardingReposResponseSchema),
+  staleTime: 30_000,
+  retry: false,
 })
 
 const inviteQueryOptions = (token: string) =>
@@ -230,6 +260,7 @@ const githubSettingsQueryOptions = queryOptions({
 
 export {
   auditQueryOptions,
+  githubOAuthStatusQueryOptions,
   githubSettingsQueryOptions,
   healthQueryOptions,
   inviteQueryOptions,
@@ -238,6 +269,8 @@ export {
   llmConfigQueryOptions,
   mcpServersQueryOptions,
   oidcStatusQueryOptions,
+  onboardingReposQueryOptions,
+  onboardingStatusQueryOptions,
   organizationsQueryOptions,
   queryKeys,
   repoQueryOptions,
