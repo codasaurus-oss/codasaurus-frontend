@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query"
 import type { ReactNode } from "react"
 
+import { BrandMark } from "@/components/common/brand-mark"
 import { Header } from "@/components/layout/header"
 import { navigation } from "@/components/layout/navigation"
 import { Badge } from "@/components/ui/badge"
@@ -34,11 +35,7 @@ function AppSidebar() {
               size="lg"
               render={<a href="#/app/dashboard" />}
             >
-              <img
-                src="/codasaurus-logo.svg"
-                alt=""
-                className="size-8 rounded-lg"
-              />
+              <BrandMark size={32} />
               <div className="grid flex-1 text-left text-sm leading-tight">
                 <span className="truncate font-medium">Codasaurus</span>
                 <span className="truncate text-xs text-muted-foreground">
