@@ -25,10 +25,11 @@ describe("advanced settings registry", () => {
     }
   })
 
-  it("covers every key the old advanced list exposed", () => {
+  it("backs every rendered group with settings", () => {
     const keys = new Set(SETTINGS.map((setting) => setting.key))
-    expect(keys.has("max_llm_diff_chars")).toBe(true)
-    expect(keys.has("secure_cookies")).toBe(true)
-    expect(keys.has("review_strictness")).toBe(true)
+    expect(keys.has("metrics_token")).toBe(true)
+    for (const group of [...PRIMARY_GROUPS, ...ADVANCED_GROUPS]) {
+      expect(groupSettings(group).length).toBeGreaterThan(0)
+    }
   })
 })

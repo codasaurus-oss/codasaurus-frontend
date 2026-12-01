@@ -44,9 +44,6 @@ const MASKED_KEYS = new Set([
 ])
 
 const BOOLEAN_KEYS = new Set([
-  "hsts",
-  "insecure_cookies",
-  "secure_cookies",
   "offline_mode",
   "oidc_allow_open_join",
   "oidc_allow_public_client",
@@ -73,16 +70,6 @@ const URL_KEYS = new Set([
 
 const NUMBER_KEYS = new Set([
   "llm_daily_budget_usd",
-  "audit_retention_days",
-  "queue_workers",
-  "max_concurrent_reviews",
-  "review_timeout_secs",
-  "max_inline_comments",
-  "max_reviewer_files",
-  "max_comment_bytes",
-  "max_llm_diff_chars",
-  "auto_improve_max_files",
-  "auto_improve_max_diff",
   "max_warnings",
   "max_blocking",
 ])

@@ -6,14 +6,13 @@ export type SettingDescriptor = {
 }
 
 export const PRIMARY_GROUPS = ["Review policy", "Detectors", "Output behavior"] as const
-export const ADVANCED_GROUPS = ["Runtime limits", "Security"] as const
+export const ADVANCED_GROUPS = ["Security"] as const
 
 export const GROUP_DESCRIPTIONS: Record<string, string> = {
   "Review policy": "Severity, strictness and finding limits.",
   Detectors: "Choose which detectors run on a pull request.",
   "Output behavior": "Comments, fixes and approvals.",
-  "Runtime limits": "Workers, timeouts and review size limits.",
-  Security: "Cookies, HSTS and metrics access.",
+  Security: "Metrics endpoint access.",
 }
 
 // Single source of truth for the settings page: group membership, plain
@@ -48,21 +47,7 @@ export const SETTINGS: SettingDescriptor[] = [
   { key: "auto_approve", label: "Auto approve", group: "Output behavior", advanced: false },
   { key: "pr_title_fix", label: "PR title fix", group: "Output behavior", advanced: false },
 
-  { key: "audit_retention_days", label: "Audit retention (days)", group: "Runtime limits", advanced: true },
-  { key: "queue_workers", label: "Queue workers", group: "Runtime limits", advanced: true },
-  { key: "max_concurrent_reviews", label: "Max concurrent reviews", group: "Runtime limits", advanced: true },
-  { key: "review_timeout_secs", label: "Review timeout (seconds)", group: "Runtime limits", advanced: true },
-  { key: "max_inline_comments", label: "Max inline comments", group: "Runtime limits", advanced: true },
-  { key: "max_reviewer_files", label: "Max reviewer files", group: "Runtime limits", advanced: true },
-  { key: "max_comment_bytes", label: "Max comment bytes", group: "Runtime limits", advanced: true },
-  { key: "max_llm_diff_chars", label: "Max LLM diff characters", group: "Runtime limits", advanced: true },
-  { key: "auto_improve_max_files", label: "Auto-improve max files", group: "Runtime limits", advanced: true },
-  { key: "auto_improve_max_diff", label: "Auto-improve max diff", group: "Runtime limits", advanced: true },
-
-  { key: "hsts", label: "HSTS", group: "Security", advanced: true },
   { key: "metrics_token", label: "Metrics token", group: "Security", advanced: true },
-  { key: "secure_cookies", label: "Secure cookies", group: "Security", advanced: true },
-  { key: "insecure_cookies", label: "Insecure cookies", group: "Security", advanced: true },
 ]
 
 export function groupSettings(group: string): SettingDescriptor[] {

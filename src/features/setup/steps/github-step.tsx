@@ -7,6 +7,7 @@ import {
   FieldDescription,
   FieldGroup,
   FieldLabel,
+  FieldTitle,
 } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
@@ -44,35 +45,12 @@ function GithubStep({
   const [organization, setOrganization] = useState("")
   const [privateKey, setPrivateKey] = useState("")
   const [webhookSecret, setWebhookSecret] = useState("")
-  const [slug, setSlug] = useState("")
-  const [draftPublicUrl, setDraftPublicUrl] = useState(publicUrl)
   const [message, setMessage] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const localhost = isLocalUrl(publicUrl)
   const org = organization.trim()
   const invalidOrg = Boolean(org) && !/^[a-z\d](?:[a-z\d-]{0,37}[a-z\d])?$/i.test(org)
-
-  async function savePublicUrl() {
-    setBusy(true)
-    setError(null)
-    setMessage(null)
-    try {
-      const result = await apiFetch(
-        "/api/setup/public-url",
-        { method: "POST", body: JSON.stringify({ url: draftPublicUrl.trim() }) },
-        setupResultSchema
-      )
-      setMessage(result.message ?? "Public URL saved")
-      onSaved()
-    } catch (caught) {
-      setError(
-        caught instanceof Error ? caught.message : "Could not save the public URL."
-      )
-    } finally {
-      setBusy(false)
-    }
-  }
 
   async function saveManual() {
     setBusy(true)
@@ -84,22 +62,21 @@ function GithubStep({
         private_key: privateKey.trim(),
         webhook_secret: webhookSecret.trim(),
       }
-      if (slug.trim()) {
-        body.slug = slug.trim()
-      }
       const result = await apiFetch(
         "/api/setup/github",
         { method: "POST", body: JSON.stringify(body) },
         setupResultSchema
       )
-      setMessage(result.message ?? "GitHub App credentials saved")
-      // The parent holds this step open so the install link can render.
+      setMessage(
+        result.message ??
+          "GitHub App credentials verified. Set them in the server environment and restart Codasaurus."
+      )
       onSaved()
     } catch (caught) {
       setError(
         caught instanceof Error
           ? caught.message
-          : "Could not save the GitHub App credentials."
+          : "Could not verify the GitHub App credentials."
       )
     } finally {
       setBusy(false)
@@ -119,33 +96,24 @@ function GithubStep({
             done. You will leave this page for a moment.
           </p>
           <Field>
-            <FieldLabel htmlFor="setup-github-public-url">Public URL</FieldLabel>
-            <Input
-              id="setup-github-public-url"
-              value={draftPublicUrl}
-              onChange={(event) => setDraftPublicUrl(event.target.value)}
-              placeholder="https://codasaurus.example.com"
-            />
+            <FieldTitle>Public URL</FieldTitle>
+            <p className="font-mono text-sm break-all">{publicUrl}</p>
             <FieldDescription>
-              Used for GitHub webhook and callback URLs.
+              PUBLIC_URL is deployment-owned. Set it in the server environment
+              and restart Codasaurus. GitHub uses it for webhook and callback
+              URLs.
             </FieldDescription>
           </Field>
           {localhost ? (
             <Alert>
               <AlertTitle>Localhost URL</AlertTitle>
               <AlertDescription>
-                GitHub cannot reach a localhost URL. Save a public HTTPS URL
-                here, or use the Manual tab.
+                PUBLIC_URL points at localhost, which GitHub cannot reach. Set
+                PUBLIC_URL to a public HTTPS URL in the server environment and
+                restart Codasaurus, or use the Manual tab.
               </AlertDescription>
             </Alert>
           ) : null}
-          <Button
-            variant="outline"
-            disabled={busy || draftPublicUrl.trim() === ""}
-            onClick={() => void savePublicUrl()}
-          >
-            {busy ? "Saving…" : "Save public URL"}
-          </Button>
           <Field>
             <FieldLabel htmlFor="setup-github-org">GitHub organization (optional)</FieldLabel>
             <Input
@@ -172,6 +140,10 @@ function GithubStep({
           </Button>
         </TabsContent>
         <TabsContent value="manual" className="flex flex-col gap-4 pt-2">
+          <p className="text-sm text-muted-foreground">
+            Verified credentials are not saved here. Add them to the server
+            environment and restart Codasaurus.
+          </p>
           <FieldGroup>
             <Field>
               <FieldLabel htmlFor="setup-github-app-id">App ID</FieldLabel>
@@ -205,23 +177,9 @@ function GithubStep({
                 onChange={setWebhookSecret}
               />
             </Field>
-            <Field>
-              <FieldLabel htmlFor="setup-github-slug">
-                App slug (optional)
-              </FieldLabel>
-              <Input
-                id="setup-github-slug"
-                placeholder="codasaurus"
-                value={slug}
-                onChange={(event) => setSlug(event.target.value)}
-              />
-              <FieldDescription>
-                Resolved from GitHub when omitted. It powers the install link.
-              </FieldDescription>
-            </Field>
           </FieldGroup>
           <Button onClick={() => void saveManual()} disabled={busy}>
-            {busy ? "Verifying…" : "Save credentials"}
+            {busy ? "Verifying…" : "Verify credentials"}
           </Button>
         </TabsContent>
       </Tabs>
@@ -250,7 +208,7 @@ function GithubStep({
       ) : null}
       {error ? (
         <Alert variant="destructive">
-          <AlertTitle>Could not save the GitHub App</AlertTitle>
+          <AlertTitle>Could not verify the GitHub App</AlertTitle>
           <AlertDescription>{error}</AlertDescription>
         </Alert>
       ) : null}
