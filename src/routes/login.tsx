@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query"
 import { useLocation } from "react-router"
 
+import { BrandMark } from "@/components/common/brand-mark"
 import { LoginForm } from "@/components/login-form"
 import { oidcStatusQueryOptions } from "@/lib/api/queries"
 
@@ -26,7 +27,7 @@ function LoginRoute() {
     <div className="grid min-h-svh lg:grid-cols-2">
       <div className="flex flex-col gap-6 p-6 md:p-10">
         <a href="#/" className="flex w-fit items-center gap-2 font-medium">
-          <img src="/codasaurus-logo.svg" alt="" className="size-7 rounded-lg" />
+          <BrandMark size={28} />
           Codasaurus
         </a>
         <div className="flex flex-1 items-center justify-center">
@@ -40,11 +41,7 @@ function LoginRoute() {
         </div>
       </div>
       <div className="relative hidden flex-col justify-between overflow-hidden bg-muted/40 p-10 lg:flex">
-        <img
-          src="/codasaurus-logo.svg"
-          alt=""
-          className="size-10 rounded-xl"
-        />
+        <BrandMark size={40} />
         <div className="flex flex-col gap-2">
           <p className="font-heading text-2xl leading-snug font-medium">
             Security review for every pull request.
