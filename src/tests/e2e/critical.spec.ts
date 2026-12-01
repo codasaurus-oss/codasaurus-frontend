@@ -197,9 +197,6 @@ test("switching organizations refreshes the workspace navigation", async ({ page
 test("an OIDC invitation sends the member to provider sign-in", async ({ page }) => {
   await mockApi(page, (_, path) => {
     if (path === "/api/auth/me") return { body: anonymous }
-    if (path === "/api/auth/oidc/status") {
-      return { body: { enabled: false, local_password_enabled: false } }
-    }
     if (path === "/api/auth/invite/oidc-token") {
       return { body: {
         email: "invitee@example.com",
