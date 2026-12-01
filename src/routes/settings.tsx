@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { ChevronsUpDownIcon, TriangleAlertIcon } from "lucide-react"
+import { ChevronsUpDownIcon } from "lucide-react"
 import { useState, type ReactNode } from "react"
 import { toast } from "sonner"
 
@@ -85,10 +85,7 @@ const TABS: Record<TabId, TabMeta> = {
   general: {
     label: "General",
     description: "Instance identity and the offline kill-switch.",
-    fields: [
-      ["public_url", "Public URL"],
-      ["offline_mode", "Mode"],
-    ],
+    fields: [["offline_mode", "Mode"]],
   },
   github: {
     label: "GitHub",
@@ -103,15 +100,7 @@ const TABS: Record<TabId, TabMeta> = {
   oidc: {
     label: "OIDC",
     description: "Single sign-on through an OpenID Connect provider.",
-    fields: [
-      ["oidc_issuer", "Issuer URL"],
-      ["oidc_client_id", "Client ID"],
-      ["oidc_client_secret", "Client secret"],
-      ["oidc_redirect_uri", "Redirect URI"],
-      ["oidc_scopes", "Scopes"],
-      ["oidc_allow_open_join", "Allow open join"],
-      ["oidc_allow_public_client", "Allow public client"],
-    ],
+    fields: [],
   },
   tickets: {
     label: "Tickets",
@@ -165,15 +154,7 @@ const CLEARS: Record<TabId, ClearTarget[]> = {
     },
   ],
   llm: [],
-  oidc: [
-    {
-      path: "/api/settings/oidc",
-      button: "Clear SSO config",
-      title: "Clear SSO configuration",
-      description:
-        "Delete the stored OIDC settings? Owners sign in with email and password afterwards.",
-    },
-  ],
+  oidc: [],
   tickets: [
     {
       path: "/api/settings/tickets",
@@ -229,6 +210,23 @@ function OfflineCard({ values }: { values: SettingsMap }) {
           </p>
         ) : null}
       </CardContent>
+    </Card>
+  )
+}
+
+function DeploymentCard({
+  title,
+  description,
+}: {
+  title: string
+  description: string
+}) {
+  return (
+    <Card size="sm">
+      <CardHeader>
+        <CardTitle>{title}</CardTitle>
+        <CardDescription>{description}</CardDescription>
+      </CardHeader>
     </Card>
   )
 }
@@ -529,7 +527,7 @@ type TabBodyProps = {
   mcpServers: ReturnType<typeof useQuery<{ servers: Array<{ id: string; key_configured: boolean }> }>>
   tests: Record<string, TestState>
   clearErrors: Record<string, unknown>
-  onSaved: (key: string, restartRequired: boolean) => void
+  onSaved: () => void
   onTest: (integration: Integration) => void
   onClear: (target: ClearTarget) => void
 }
@@ -566,7 +564,21 @@ function TabBody({
 
   return (
     <div className="flex flex-col gap-4">
-      {tab === "general" ? <OfflineCard values={values} /> : null}
+      {tab === "general" ? (
+        <>
+          <DeploymentCard
+            title="Public URL"
+            description="PUBLIC_URL is deployment-owned. Set it in the server environment and restart Codasaurus; GitHub uses it for webhook and callback URLs."
+          />
+          <OfflineCard values={values} />
+        </>
+      ) : null}
+      {tab === "oidc" ? (
+        <DeploymentCard
+          title="Single sign-on"
+          description="OIDC is deployment-owned. Set OIDC_* (or ZITADEL_*) in the server environment and restart Codasaurus; the discovery test below uses those values."
+        />
+      ) : null}
       {tab === "tickets" ? (
         <Card>
           <CardHeader>
@@ -716,7 +728,6 @@ function SettingsConsole({ isOperator }: { isOperator: boolean }) {
   const mcpServers = useQuery(mcpServersQueryOptions)
   const [tab, setTab] = useState<TabId>("general")
   const tabs = isOperator ? TAB_IDS : TAB_IDS.filter((id) => id !== "oidc")
-  const [restartKeys, setRestartKeys] = useState<string[]>([])
   const [tests, setTests] = useState<Record<string, TestState>>({})
   const [clearing, setClearing] = useState<ClearTarget | null>(null)
   const [clearErrors, setClearErrors] = useState<Record<string, unknown>>({})
@@ -731,12 +742,7 @@ function SettingsConsole({ isOperator }: { isOperator: boolean }) {
     ])
   }
 
-  function handleSaved(key: string, restartRequired: boolean) {
-    if (restartRequired) {
-      setRestartKeys((previous) =>
-        previous.includes(key) ? previous : [...previous, key]
-      )
-    }
+  function handleSaved() {
     void refresh()
   }
 
@@ -809,17 +815,6 @@ function SettingsConsole({ isOperator }: { isOperator: boolean }) {
         title="Settings"
         description="Owner-only instance configuration."
       />
-
-      {restartKeys.length > 0 ? (
-        <Alert>
-          <TriangleAlertIcon />
-          <AlertTitle>Restart required</AlertTitle>
-          <AlertDescription>
-            Saved {restartKeys.join(", ")}. The new value takes effect after the
-            server restarts.
-          </AlertDescription>
-        </Alert>
-      ) : null}
 
       <Tabs value={tab} onValueChange={(value) => setTab(value as TabId)}>
         <TabsList>

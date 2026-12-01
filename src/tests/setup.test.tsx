@@ -165,29 +165,21 @@ describe("setup wizard", () => {
     expect(await screen.findByRole("button", { name: "Create owner" })).toBeInTheDocument()
   })
 
-  it("edits the public URL from the GitHub step", async () => {
-    let publicUrl = baseStatus.public_url
-    const fetchMock = stubFetch((url, init) => {
+  it("shows the public URL as deployment-owned on the GitHub step", async () => {
+    stubFetch((url) => {
       if (url === "/api/setup/status") {
-        return jsonResponse({ ...baseStatus, llm: true, public_url: publicUrl })
-      }
-      if (url === "/api/setup/public-url" && init?.method === "POST") {
-        publicUrl = JSON.parse(String(init.body)).url
-        return jsonResponse({ status: "ok" })
+        return jsonResponse({ ...baseStatus, llm: true })
       }
       return jsonResponse({})
     })
     renderSetup(newClient())
 
-    fireEvent.change(await screen.findByLabelText("Public URL"), {
-      target: { value: "https://qa.example.com" },
-    })
-    fireEvent.click(screen.getByRole("button", { name: "Save public URL" }))
-
-    const post = fetchMock.mock.calls.find(
-      ([url, init]) => url === "/api/setup/public-url" && init?.method === "POST"
-    )
-    expect(JSON.parse(String(post?.[1]?.body))).toEqual({ url: "https://qa.example.com" })
+    expect(await screen.findByText(baseStatus.public_url)).toBeInTheDocument()
+    expect(
+      screen.getByText(/PUBLIC_URL is deployment-owned/)
+    ).toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: "Save public URL" })).toBeNull()
+    expect(screen.queryByLabelText("Public URL")).toBeNull()
   })
 
   it("loads provider and model dropdowns from LiteLLM", async () => {
@@ -647,27 +639,31 @@ describe("setup wizard", () => {
     expect(screen.queryByText("First-run setup")).toBeNull()
   })
 
-  it("stays on the GitHub step and shows the install link after saving", async () => {
-    let saved = false
-    const installUrl = "https://github.com/apps/codasaurus/installations/new"
+  it("stays on the GitHub step after verifying credentials and shows no install link", async () => {
+    const message =
+      "GitHub App credentials verified. Set GITHUB_APP_ID, GITHUB_APP_PRIVATE_KEY (or GITHUB_APP_PRIVATE_KEY_B64), GITHUB_WEBHOOK_SECRET and GITHUB_APP_SLUG in the server environment, then restart Codasaurus."
     stubFetch((url, init) => {
       if (url === "/api/setup/status") {
         return jsonResponse({
           ...baseStatus,
           llm: true,
-          github: saved,
-          github_install_url: saved ? installUrl : null,
+          github: false,
+          github_install_url: null,
         })
       }
       if (url === "/api/setup/github" && init?.method === "POST") {
-        saved = true
-        return jsonResponse({ status: "ok" })
+        return jsonResponse({ status: "ok", message, test_passed: true })
       }
       return jsonResponse({})
     })
     renderSetup(newClient())
 
     fireEvent.click(await screen.findByRole("tab", { name: "Manual" }))
+    expect(
+      screen.getByText(
+        "Verified credentials are not saved here. Add them to the server environment and restart Codasaurus."
+      )
+    ).toBeInTheDocument()
     fireEvent.change(await screen.findByLabelText("App ID"), {
       target: { value: "12345" },
     })
@@ -681,11 +677,12 @@ describe("setup wizard", () => {
     expect(webhookSecret).toHaveAttribute("type", "text")
     fireEvent.click(screen.getByRole("button", { name: "Hide Webhook secret" }))
     fireEvent.change(webhookSecret, { target: { value: "hook-secret" } })
-    fireEvent.click(screen.getByRole("button", { name: "Save credentials" }))
+    fireEvent.click(screen.getByRole("button", { name: "Verify credentials" }))
 
+    expect(await screen.findByText(message)).toBeInTheDocument()
     expect(
-      await screen.findByRole("link", { name: "Install the app on GitHub" })
-    ).toHaveAttribute("href", installUrl)
+      screen.queryByRole("link", { name: "Install the app on GitHub" })
+    ).toBeNull()
     expect(screen.getByLabelText("App ID")).toBeInTheDocument()
   })
 
@@ -753,12 +750,14 @@ describe("setup wizard", () => {
   it("keeps the PEM line breaks from the private key field", async () => {
     const pem =
       "-----BEGIN PRIVATE KEY-----\nMIIBVwIBADANBgkqhkiG9w0B\n-----END PRIVATE KEY-----"
+    const message =
+      "GitHub App credentials verified. Set GITHUB_APP_ID, GITHUB_APP_PRIVATE_KEY (or GITHUB_APP_PRIVATE_KEY_B64), GITHUB_WEBHOOK_SECRET and GITHUB_APP_SLUG in the server environment, then restart Codasaurus."
     const fetchMock = stubFetch((url, init) => {
       if (url === "/api/setup/status") {
         return jsonResponse({ ...baseStatus, llm: true })
       }
       if (url === "/api/setup/github" && init?.method === "POST") {
-        return jsonResponse({ status: "ok" })
+        return jsonResponse({ status: "ok", message, test_passed: true })
       }
       return jsonResponse({})
     })
@@ -787,11 +786,9 @@ describe("setup wizard", () => {
     fireEvent.change(screen.getByLabelText("Webhook secret"), {
       target: { value: "webhook-secret" },
     })
-    fireEvent.click(screen.getByRole("button", { name: "Save credentials" }))
+    fireEvent.click(screen.getByRole("button", { name: "Verify credentials" }))
 
-    expect(
-      await screen.findByText("GitHub App credentials saved")
-    ).toBeInTheDocument()
+    expect(await screen.findByText(message)).toBeInTheDocument()
     const post = fetchMock.mock.calls.find(
       ([url, init]) =>
         String(url) === "/api/setup/github" && init?.method === "POST"

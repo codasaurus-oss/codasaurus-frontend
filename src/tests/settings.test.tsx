@@ -27,8 +27,6 @@ const settings: Record<string, unknown> = {
   llm_provider: "litellm",
   llm_api_key: "••••••••",
   llm_model: "gpt-5",
-  queue_workers: "4",
-  max_concurrent_reviews: "8",
   metrics_token: "••••••••",
   jira_api_token: "••••••••",
   github_app_id: "123",
@@ -73,7 +71,6 @@ function jsonResponse(body: unknown, status = 200) {
 // These are the writable settings rendered by the console.
 const ALLOWED_KEYS = [
   "llm_daily_budget_usd",
-  "public_url",
   "default_severity",
   "review_strictness",
   "max_warnings",
@@ -101,31 +98,11 @@ const ALLOWED_KEYS = [
   "auto_approve",
   "pr_title_fix",
   "offline_mode",
-  "audit_retention_days",
-  "queue_workers",
-  "max_concurrent_reviews",
-  "hsts",
   "metrics_token",
-  "review_timeout_secs",
-  "max_inline_comments",
-  "max_reviewer_files",
-  "max_comment_bytes",
-  "max_llm_diff_chars",
-  "auto_improve_max_files",
-  "auto_improve_max_diff",
-  "insecure_cookies",
-  "secure_cookies",
   "jira_base_url",
   "jira_email",
   "jira_api_token",
   "linear_api_key",
-  "oidc_issuer",
-  "oidc_client_id",
-  "oidc_client_secret",
-  "oidc_redirect_uri",
-  "oidc_scopes",
-  "oidc_allow_open_join",
-  "oidc_allow_public_client",
 ]
 
 const TAB_NAMES = ["General", "GitHub", "LLM", "OIDC", "Tickets", "Advanced"]
@@ -144,7 +121,7 @@ async function renderedSettingKeys() {
       ).toHaveLength(1)
     )
     if (name === "Advanced") {
-      for (const group of ["Runtime limits", "Security"]) {
+      for (const group of ["Security"]) {
         const trigger = screen.getByRole("button", { name: new RegExp(group) })
         if (trigger.getAttribute("aria-expanded") === "false") {
           fireEvent.click(trigger)
@@ -216,7 +193,7 @@ function stubApi(
         jsonResponse({
           status: "ok",
           key,
-          restart_required: key === "queue_workers",
+          restart_required: false,
         })
       )
     }
@@ -304,9 +281,9 @@ describe("settings", () => {
     stubApi()
     renderSettings()
 
-    expect(await screen.findByLabelText("Public URL")).toHaveValue(
-      "https://bots.example.com"
-    )
+    expect(
+      await screen.findByText(/PUBLIC_URL is deployment-owned/)
+    ).toBeInTheDocument()
     expect(screen.getByText("Effective")).toBeInTheDocument()
     expect(screen.getByText("db")).toBeInTheDocument()
   })
@@ -315,7 +292,7 @@ describe("settings", () => {
     stubApi()
     renderSettings()
 
-    await screen.findByLabelText("Public URL")
+    await screen.findByText(/PUBLIC_URL is deployment-owned/)
     const seen = await renderedSettingKeys()
 
     expect([...seen].sort()).toEqual([...ALLOWED_KEYS].sort())
@@ -325,6 +302,7 @@ describe("settings", () => {
       "llm_base_url",
       "allow_local_llm",
       "openrouter_api_key",
+      "public_url",
       "github_private_key",
       "github_webhook_secret",
     ]) {
@@ -337,7 +315,7 @@ describe("settings", () => {
     const fetchMock = stubApi()
     renderSettings()
 
-    await screen.findByLabelText("Public URL")
+    await screen.findByText(/PUBLIC_URL is deployment-owned/)
     fireEvent.click(screen.getByRole("tab", { name: "LLM" }))
 
     expect(
@@ -367,7 +345,7 @@ describe("settings", () => {
     stubApi()
     renderSettings()
 
-    await screen.findByLabelText("Public URL")
+    await screen.findByText(/PUBLIC_URL is deployment-owned/)
     fireEvent.click(screen.getByRole("tab", { name: "LLM" }))
 
     const review = await screen.findByRole("combobox", { name: "Review model" })
@@ -392,7 +370,7 @@ describe("settings", () => {
     const fetchMock = stubApi({ llmConfig: disabled })
     renderSettings()
 
-    await screen.findByLabelText("Public URL")
+    await screen.findByText(/PUBLIC_URL is deployment-owned/)
     fireEvent.click(screen.getByRole("tab", { name: "LLM" }))
 
     expect(await screen.findByText("Inference is disabled")).toBeInTheDocument()
@@ -475,7 +453,7 @@ describe("settings", () => {
     const fetchMock = stubApi()
     renderSettings()
 
-    await screen.findByLabelText("Public URL")
+    await screen.findByText(/PUBLIC_URL is deployment-owned/)
     fireEvent.click(screen.getByRole("tab", { name: "Advanced" }))
     fireEvent.click(screen.getByRole("button", { name: /Security/ }))
 
@@ -506,27 +484,22 @@ describe("settings", () => {
     expect(JSON.parse(String(request.body))).toEqual({ value: "" })
   })
 
-  it("keeps a restart alert visible across tabs", async () => {
+  it("does not ask for a restart after saving a setting", async () => {
     const fetchMock = stubApi()
     renderSettings()
 
-    await screen.findByLabelText("Public URL")
+    await screen.findByText(/PUBLIC_URL is deployment-owned/)
     fireEvent.click(screen.getByRole("tab", { name: "Advanced" }))
-    fireEvent.click(screen.getByRole("button", { name: /Runtime limits/ }))
 
-    const workers = await screen.findByLabelText("Queue workers")
-    fireEvent.change(workers, { target: { value: "6" } })
-    fireEvent.click(screen.getByRole("button", { name: "Save Queue workers" }))
+    const warnings = await screen.findByLabelText("Max warnings")
+    fireEvent.change(warnings, { target: { value: "6" } })
+    fireEvent.click(screen.getByRole("button", { name: "Save Max warnings" }))
 
     await waitFor(() => {
       const [put] = putCalls(fetchMock)
       expect(JSON.parse(String(put?.[1]?.body))).toEqual({ value: "6" })
     })
-    expect(await screen.findByText("Restart required")).toBeInTheDocument()
-
-    fireEvent.click(screen.getByRole("tab", { name: "General" }))
-    fireEvent.click(screen.getByRole("tab", { name: "Advanced" }))
-    expect(screen.getByText("Restart required")).toBeInTheDocument()
+    expect(screen.queryByText("Restart required")).toBeNull()
   })
 
   it("refreshes the caches that depend on saved settings", async () => {
@@ -534,11 +507,11 @@ describe("settings", () => {
     const client = renderSettings()
     const invalidate = vi.spyOn(client, "invalidateQueries")
 
-    const input = await screen.findByLabelText("Public URL")
-    fireEvent.change(input, {
-      target: { value: "https://new.example.com" },
-    })
-    fireEvent.click(screen.getByRole("button", { name: "Save Public URL" }))
+    await screen.findByText(/PUBLIC_URL is deployment-owned/)
+    fireEvent.click(screen.getByRole("tab", { name: "Advanced" }))
+    const warnings = await screen.findByLabelText("Max warnings")
+    fireEvent.change(warnings, { target: { value: "9" } })
+    fireEvent.click(screen.getByRole("button", { name: "Save Max warnings" }))
 
     await waitFor(() => {
       expect(invalidate).toHaveBeenCalledWith({ queryKey: ["settings"] })
@@ -558,7 +531,7 @@ describe("settings", () => {
     stubApi()
     renderSettings()
 
-    await screen.findByLabelText("Public URL")
+    await screen.findByText(/PUBLIC_URL is deployment-owned/)
     fireEvent.click(screen.getByRole("tab", { name: "Tickets" }))
 
     fireEvent.click(await screen.findByRole("button", { name: "Test Jira" }))
@@ -572,11 +545,32 @@ describe("settings", () => {
     ).toBeInTheDocument()
   })
 
+  it("treats OIDC as deployment-owned with only a discovery test", async () => {
+    const fetchMock = stubApi()
+    renderSettings()
+
+    await screen.findByText(/PUBLIC_URL is deployment-owned/)
+    fireEvent.click(screen.getByRole("tab", { name: "OIDC" }))
+
+    expect(screen.queryByLabelText("Issuer URL")).toBeNull()
+    expect(screen.queryByRole("button", { name: "Clear SSO config" })).toBeNull()
+    expect(screen.getByText(/OIDC is deployment-owned/)).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole("button", { name: "Test OIDC discovery" }))
+
+    await waitFor(() => {
+      const post = fetchMock.mock.calls.find(
+        ([url]) => String(url) === "/api/settings/oidc/test"
+      )
+      expect(post).toBeDefined()
+    })
+  })
+
   it("confirms before deleting stored config", async () => {
     const fetchMock = stubApi()
     renderSettings()
 
-    await screen.findByLabelText("Public URL")
+    await screen.findByText(/PUBLIC_URL is deployment-owned/)
     fireEvent.click(screen.getByRole("tab", { name: "GitHub" }))
 
     fireEvent.click(
@@ -605,7 +599,7 @@ describe("settings", () => {
     stubApi({ deleteStatus: 403 })
     renderSettings()
 
-    await screen.findByLabelText("Public URL")
+    await screen.findByText(/PUBLIC_URL is deployment-owned/)
     fireEvent.click(screen.getByRole("tab", { name: "GitHub" }))
     fireEvent.click(
       await screen.findByRole("button", { name: "Clear GitHub config" })
@@ -628,26 +622,26 @@ describe("settings", () => {
     vi.stubGlobal(
       "fetch",
       vi.fn().mockResolvedValue(
-        jsonResponse({ status: "ok", key: "public_url", skipped: "unchanged" })
+        jsonResponse({ status: "ok", key: "jira_base_url", skipped: "unchanged" })
       )
     )
 
     render(
       <SettingField
-        settingKey="public_url"
-        label="Public URL"
+        settingKey="jira_base_url"
+        label="Jira base URL"
         value="https://old.example.com"
         onSaved={vi.fn()}
       />
     )
 
-    fireEvent.change(screen.getByLabelText("Public URL"), {
+    fireEvent.change(screen.getByLabelText("Jira base URL"), {
       target: { value: "https://new.example.com" },
     })
-    fireEvent.click(screen.getByRole("button", { name: "Save Public URL" }))
+    fireEvent.click(screen.getByRole("button", { name: "Save Jira base URL" }))
 
     await waitFor(() =>
-      expect(toast.message).toHaveBeenCalledWith("Public URL unchanged")
+      expect(toast.message).toHaveBeenCalledWith("Jira base URL unchanged")
     )
     expect(toast.success).not.toHaveBeenCalled()
   })
@@ -657,7 +651,7 @@ describe("settings", () => {
       "fetch",
       vi.fn().mockResolvedValue(
         jsonResponse(
-          { error: "queue_workers must be between 1 and 8" },
+          { error: "max_blocking must be between 0 and 100" },
           400
         )
       )
@@ -666,20 +660,22 @@ describe("settings", () => {
 
     render(
       <SettingField
-        settingKey="queue_workers"
-        label="Queue workers"
-        value="4"
+        settingKey="max_blocking"
+        label="Max blocking findings"
+        value="10"
         onSaved={onSaved}
       />
     )
 
-    fireEvent.change(screen.getByLabelText("Queue workers"), {
-      target: { value: "9" },
+    fireEvent.change(screen.getByLabelText("Max blocking findings"), {
+      target: { value: "200" },
     })
-    fireEvent.click(screen.getByRole("button", { name: "Save Queue workers" }))
+    fireEvent.click(
+      screen.getByRole("button", { name: "Save Max blocking findings" })
+    )
 
     expect(
-      await screen.findByText("queue_workers must be between 1 and 8")
+      await screen.findByText("max_blocking must be between 0 and 100")
     ).toBeInTheDocument()
     expect(screen.getByText("Something went wrong")).toBeInTheDocument()
     expect(onSaved).not.toHaveBeenCalled()
