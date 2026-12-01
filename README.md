@@ -71,9 +71,10 @@ Run the backend with `codasaurus serve` from the
 this repo at runtime:
 
 - The backend release workflow builds the vendored `codasaurus-frontend/` tree,
-  then copies `dist` to `svelte-dashboard/dist`.
+  then stages `dist` at `codasaurus-frontend/dist` inside the release archive,
+  which is the path the server serves.
 - The backend Dockerfile does the same in a Node stage and copies the result to
-  `/app/svelte-dashboard/dist` in the runtime image.
+  `/app/codasaurus-frontend/dist` in the runtime image.
 
 Keep this repository and the monorepo subtree in sync with `git subtree pull`
 and `git subtree push`; the commands are documented in the backend README.
