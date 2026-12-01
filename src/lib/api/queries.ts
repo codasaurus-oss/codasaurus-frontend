@@ -3,7 +3,6 @@ import { keepPreviousData, queryOptions } from "@tanstack/react-query"
 import { apiFetch } from "@/lib/api/client"
 import {
   auditResponseSchema,
-  githubOAuthStatusSchema,
   githubSettingsSchema,
   healthResponseSchema,
   inviteInfoSchema,
@@ -37,7 +36,6 @@ type ReviewFilters = {
 const queryKeys = {
   health: ["health"] as const,
   oidcStatus: ["auth", "oidc-status"] as const,
-  githubOAuthStatus: ["auth", "github-status"] as const,
   onboardingStatus: ["onboarding", "status"] as const,
   onboardingRepos: ["onboarding", "repos"] as const,
   invite: (token: string) => ["invites", "detail", token] as const,
@@ -73,14 +71,6 @@ const oidcStatusQueryOptions = queryOptions({
   queryKey: queryKeys.oidcStatus,
   queryFn: () => apiFetch("/api/auth/oidc/status", undefined, oidcStatusSchema),
   staleTime: 300_000,
-})
-
-const githubOAuthStatusQueryOptions = queryOptions({
-  queryKey: queryKeys.githubOAuthStatus,
-  queryFn: () =>
-    apiFetch("/api/auth/github/status", undefined, githubOAuthStatusSchema),
-  staleTime: 300_000,
-  retry: false,
 })
 
 const onboardingStatusQueryOptions = queryOptions({
@@ -260,7 +250,6 @@ const githubSettingsQueryOptions = queryOptions({
 
 export {
   auditQueryOptions,
-  githubOAuthStatusQueryOptions,
   githubSettingsQueryOptions,
   healthQueryOptions,
   inviteQueryOptions,

@@ -170,15 +170,6 @@ const oidcStatusSchema = z
   })
   .passthrough()
 
-const githubOAuthStatusSchema = z
-  .object({
-    enabled: z.boolean().default(false),
-    // Default true is an anti-lockout fallback for a server that predates this
-    // field; when sent, the value is always read from the API.
-    password_login_enabled: z.boolean().default(true),
-  })
-  .passthrough()
-
 // Onboarding predicates are all optional so a server that predates the
 // onboarding endpoints reads as "nothing to do" instead of forcing a redirect.
 const onboardingStatusSchema = z
@@ -186,6 +177,7 @@ const onboardingStatusSchema = z
     mode: z.enum(["saas", "self-hosted"]).optional(),
     has_workspace: z.boolean().optional(),
     github_connected: z.boolean().optional(),
+    password_login_enabled: z.boolean().optional(),
   })
   .passthrough()
 
@@ -650,7 +642,6 @@ type UsersResponse = z.infer<typeof usersResponseSchema>
 type Invite = z.infer<typeof inviteSchema>
 type CreatedInvite = z.infer<typeof createdInviteSchema>
 type SettingsMap = z.infer<typeof settingsMapSchema>
-type GithubOAuthStatus = z.infer<typeof githubOAuthStatusSchema>
 type OnboardingStatus = z.infer<typeof onboardingStatusSchema>
 type OnboardingRepo = z.infer<typeof onboardingRepoSchema>
 type OnboardingReposResponse = z.infer<typeof onboardingReposResponseSchema>
@@ -663,7 +654,6 @@ export {
   createdInviteSchema,
   databaseStatusSchema,
   findingSchema,
-  githubOAuthStatusSchema,
   githubSettingsSchema,
   githubUrlSchema,
   healthResponseSchema,
@@ -711,7 +701,6 @@ export type {
   CreatedInvite,
   DatabaseStatus,
   Finding,
-  GithubOAuthStatus,
   Invite,
   InviteInfo,
   LearningRule,

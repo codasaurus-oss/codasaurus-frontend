@@ -7,8 +7,8 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { Separator } from "@/components/ui/separator"
 import {
-  githubOAuthStatusQueryOptions,
   oidcStatusQueryOptions,
+  onboardingStatusQueryOptions,
 } from "@/lib/api/queries"
 
 const DEFAULT_ROUTE = "/app/dashboard"
@@ -28,12 +28,8 @@ function intendedRoute(state: unknown) {
 function LoginRoute() {
   const location = useLocation()
   const oidc = useQuery(oidcStatusQueryOptions)
-  const github = useQuery(githubOAuthStatusQueryOptions)
-  const githubEnabled = github.data?.enabled === true
-  // An unreachable status endpoint must not lock the operator out of password
-  // login, so a failed query counts as password-enabled.
-  const passwordLogin =
-    github.isError || github.data?.password_login_enabled === true
+  const onboarding = useQuery(onboardingStatusQueryOptions)
+  const githubEnabled = oidc.data?.enabled === true
 
   return (
     <div className="grid min-h-svh lg:grid-cols-2">
@@ -54,30 +50,35 @@ function LoginRoute() {
               </p>
             </div>
             {githubEnabled ? (
-              <Button render={<a href="/api/auth/github/login" />}>
+              <Button render={<a href="/api/auth/oidc/login?idp=github" />}>
                 Continue with GitHub
               </Button>
             ) : (
               <Button disabled>Continue with GitHub</Button>
             )}
-            {github.isSuccess && !githubEnabled ? (
+            {oidc.isSuccess && !githubEnabled ? (
               <Alert>
-                <AlertTitle>GitHub sign-in is not configured</AlertTitle>
-                <AlertDescription>
-                  An operator must set GITHUB_OAUTH_CLIENT_ID and
-                  GITHUB_OAUTH_CLIENT_SECRET on this instance.
+                <AlertTitle>
+                  GitHub sign-in is not configured on this instance yet
+                </AlertTitle>
+              </Alert>
+            ) : null}
+            {oidc.isError ? (
+              <Alert>
+                <AlertTitle>Sign-in status could not be loaded</AlertTitle>
+                <AlertDescription className="flex items-center justify-between gap-3">
+                  Try again in a moment.
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => oidc.refetch()}
+                  >
+                    Retry
+                  </Button>
                 </AlertDescription>
               </Alert>
             ) : null}
-            {github.isError ? (
-              <Alert>
-                <AlertTitle>GitHub sign-in is unavailable</AlertTitle>
-                <AlertDescription>
-                  The sign-in status could not be loaded. Try again shortly.
-                </AlertDescription>
-              </Alert>
-            ) : null}
-            {passwordLogin ? (
+            {onboarding.data?.password_login_enabled === true ? (
               <>
                 <div className="flex items-center gap-3">
                   <Separator className="flex-1" />
