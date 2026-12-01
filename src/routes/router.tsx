@@ -7,7 +7,8 @@ import { LoadingState } from "@/components/common/loading-state"
 import { AppShell } from "@/components/layout/app-shell"
 import { ErrorBoundary } from "@/components/layout/error-boundary"
 import { NotFound } from "@/components/layout/not-found"
-import { setupStatusQueryOptions } from "@/lib/api/queries"
+import { onboardingStatusQueryOptions, setupStatusQueryOptions } from "@/lib/api/queries"
+import type { OnboardingStatus } from "@/lib/api/schemas"
 import { useAuth } from "@/lib/auth/auth-context"
 
 type RouteModule = { default: ComponentType }
@@ -57,9 +58,20 @@ function AuthOutage() {
   )
 }
 
+// A server that predates the onboarding endpoints omits these fields, which
+// must read as "nothing to do" rather than a forced redirect.
+function onboardingTarget(status: OnboardingStatus | undefined) {
+  if (!status) return null
+  if (status.has_workspace === false) return "/onboarding/workspace"
+  if (status.github_connected === false) return "/onboarding/connect"
+  return null
+}
+
 function RootRedirect() {
   const { status } = useAuth()
   const setup = useQuery(setupStatusQueryOptions)
+  const onboarding = useQuery(onboardingStatusQueryOptions)
+  const target = onboardingTarget(onboarding.data)
 
   if (status === "loading") {
     return <PageLoading />
@@ -70,8 +82,11 @@ function RootRedirect() {
   if (setup.isPending) {
     return <PageLoading />
   }
-  if (setup.data && !setup.data.admin) {
+  if (onboarding.data?.mode !== "saas" && setup.data && !setup.data.admin) {
     return <Navigate to="/setup" replace />
+  }
+  if (status === "authenticated" && target) {
+    return <Navigate to={target} replace />
   }
   return (
     <Navigate
@@ -85,6 +100,8 @@ function RequireAuth() {
   const { status } = useAuth()
   const location = useLocation()
   const setup = useQuery(setupStatusQueryOptions)
+  const onboarding = useQuery(onboardingStatusQueryOptions)
+  const target = onboardingTarget(onboarding.data)
 
   if (status === "loading") {
     return <PageLoading />
@@ -95,7 +112,7 @@ function RequireAuth() {
   if (setup.isPending) {
     return <PageLoading />
   }
-  if (setup.data && !setup.data.admin) {
+  if (onboarding.data?.mode !== "saas" && setup.data && !setup.data.admin) {
     return <Navigate to="/setup" replace />
   }
   if (status === "anonymous") {
@@ -107,6 +124,9 @@ function RequireAuth() {
       />
     )
   }
+  if (target) {
+    return <Navigate to={target} replace />
+  }
   return (
     <AppShell>
       <ErrorBoundary key={location.pathname}>
@@ -114,6 +134,58 @@ function RequireAuth() {
       </ErrorBoundary>
     </AppShell>
   )
+}
+
+// Only the workspace step gates the wizard: later steps mutate server state
+// that this status payload does not reflect yet, so redirecting on them would
+// bounce connect → repos → connect.
+function RequireOnboarding() {
+  const { status } = useAuth()
+  const location = useLocation()
+  const onboarding = useQuery(onboardingStatusQueryOptions)
+  const setup = useQuery(setupStatusQueryOptions)
+
+  if (status === "loading" || onboarding.isPending) {
+    return <PageLoading />
+  }
+  if (status === "anonymous") {
+    return (
+      <Navigate
+        to="/login"
+        replace
+        state={{ from: location.pathname + location.search }}
+      />
+    )
+  }
+  if (status === "error" || onboarding.isError) {
+    return <AuthOutage />
+  }
+  if (setup.isPending) {
+    return <PageLoading />
+  }
+  if (onboarding.data?.mode !== "saas" && setup.data && !setup.data.admin) {
+    return <Navigate to="/setup" replace />
+  }
+  if (
+    onboarding.data?.has_workspace === false &&
+    location.pathname !== "/onboarding/workspace"
+  ) {
+    return <Navigate to="/onboarding/workspace" replace />
+  }
+  return <Outlet />
+}
+
+// Setup is self-hosted first-run only; a SaaS instance already has an owner.
+function RequireSelfHostedSetup() {
+  const onboarding = useQuery(onboardingStatusQueryOptions)
+
+  if (onboarding.isPending) {
+    return <PageLoading />
+  }
+  if (onboarding.data?.mode === "saas") {
+    return <Navigate to="/app/dashboard" replace />
+  }
+  return <Outlet />
 }
 
 const router = createHashRouter([
@@ -124,14 +196,41 @@ const router = createHashRouter([
       { index: true, element: <RootRedirect /> },
       { path: "login", ...lazyRoute(() => import("@/routes/login")) },
       { path: "invite/:token", ...lazyRoute(() => import("@/routes/invite")) },
-      { path: "setup", ...lazyRoute(() => import("@/routes/setup")) },
       {
-        path: "setup/github",
-        ...lazyRoute(() => import("@/routes/setup-github")),
+        element: <RequireSelfHostedSetup />,
+        children: [
+          { path: "setup", ...lazyRoute(() => import("@/routes/setup")) },
+          {
+            path: "setup/github",
+            ...lazyRoute(() => import("@/routes/setup-github")),
+          },
+          {
+            path: "setup/complete",
+            ...lazyRoute(() => import("@/routes/setup-complete")),
+          },
+        ],
       },
       {
-        path: "setup/complete",
-        ...lazyRoute(() => import("@/routes/setup-complete")),
+        path: "onboarding",
+        element: <RequireOnboarding />,
+        children: [
+          {
+            path: "workspace",
+            ...lazyRoute(() => import("@/routes/onboarding/workspace")),
+          },
+          {
+            path: "connect",
+            ...lazyRoute(() => import("@/routes/onboarding/connect")),
+          },
+          {
+            path: "repos",
+            ...lazyRoute(() => import("@/routes/onboarding/repos")),
+          },
+          {
+            path: "complete",
+            ...lazyRoute(() => import("@/routes/onboarding/complete")),
+          },
+        ],
       },
       {
         path: "app",
@@ -169,4 +268,4 @@ const router = createHashRouter([
   },
 ])
 
-export { RequireAuth, router }
+export { RequireAuth, RequireOnboarding, RequireSelfHostedSetup, router }
