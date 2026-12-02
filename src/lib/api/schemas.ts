@@ -167,6 +167,7 @@ const oidcStatusSchema = z
     provider: z.string().optional(),
     managed_by_provider: z.boolean().optional(),
     local_password_enabled: z.boolean().optional(),
+    github_oauth_enabled: z.boolean().optional(),
   })
   .passthrough()
 

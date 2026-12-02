@@ -1,31 +1,21 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react"
-import { MemoryRouter, Route, Routes } from "react-router"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
-import { AuthProvider } from "@/lib/auth/auth-context"
+import { ThemeProvider } from "@/lib/theme/theme-provider"
 import LoginRoute from "@/routes/login"
 
-const user = {
-  email: "owner@example.com",
-  role: "owner",
-  auth_provider: "local",
-  is_bootstrap: false,
-}
-
-// Payloads for the public GET /api/auth/oidc/status.
-const OIDC_GITHUB_AND_PASSWORD = {
-  enabled: true,
-  provider: "github",
-  local_password_enabled: true,
-}
-const OIDC_GITHUB_ONLY = {
-  enabled: true,
-  provider: "github",
-  local_password_enabled: false,
-}
-const OIDC_PASSWORD_ONLY = { enabled: false, local_password_enabled: true }
-const OIDC_NOTHING = { enabled: false, local_password_enabled: false }
+Object.defineProperty(window, "matchMedia", {
+  writable: true,
+  value: (query: string) => ({
+    matches: false,
+    media: query,
+    onchange: null,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+    dispatchEvent: () => false,
+  }),
+})
 
 function jsonResponse(body: unknown, init: ResponseInit = {}) {
   return new Response(JSON.stringify(body), {
@@ -35,262 +25,68 @@ function jsonResponse(body: unknown, init: ResponseInit = {}) {
   })
 }
 
-function stubFetch(
-  handler: (url: string, init?: RequestInit) => Response,
-  oidcStatus: unknown
-) {
-  const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+// The login route may only need the public OIDC status; any other call is a bug.
+function stubStatus(status: () => Response | Promise<Response>) {
+  const fetchMock = vi.fn((input: RequestInfo | URL) => {
     const url = String(input)
     if (url.includes("/api/auth/oidc/status")) {
-      return Promise.resolve(
-        oidcStatus instanceof Response ? oidcStatus : jsonResponse(oidcStatus)
-      )
+      return Promise.resolve(status())
     }
-    return Promise.resolve(handler(url, init))
+    throw new Error(`unexpected request ${url}`)
   })
   vi.stubGlobal("fetch", fetchMock)
   return fetchMock
 }
 
-function authenticatedResponse(authenticated: boolean) {
-  return jsonResponse({
-    authenticated,
-    user: authenticated ? user : null,
+function renderLogin() {
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
   })
-}
-
-function newClient() {
-  return new QueryClient({ defaultOptions: { queries: { retry: false } } })
-}
-
-function renderLogin(client: QueryClient, from?: string) {
-  const entry = from
-    ? { pathname: "/login", state: { from } }
-    : { pathname: "/login" }
-
   render(
     <QueryClientProvider client={client}>
-      <AuthProvider>
-        <MemoryRouter initialEntries={[entry]}>
-          <Routes>
-            <Route path="/login" element={<LoginRoute />} />
-            <Route path="/app/reviews" element={<div>reviews destination</div>} />
-          </Routes>
-        </MemoryRouter>
-      </AuthProvider>
+      <ThemeProvider>
+        <LoginRoute />
+      </ThemeProvider>
     </QueryClientProvider>
   )
+  return client
 }
 
 afterEach(() => {
   cleanup()
   vi.unstubAllGlobals()
+  document.documentElement.className = ""
+  localStorage.clear()
 })
 
 describe("login route", () => {
-  it("shows the SSO link when OIDC is enabled", async () => {
-    stubFetch(() => authenticatedResponse(false), OIDC_GITHUB_AND_PASSWORD)
-    renderLogin(newClient())
+  it("shows the sign-in copy", async () => {
+    stubStatus(() => jsonResponse({ github_oauth_enabled: true, enabled: false }))
+    renderLogin()
 
     expect(
-      await screen.findByRole("link", { name: "Sign in with SSO" })
-    ).toHaveAttribute("href", "/api/auth/oidc/login")
-  })
-
-  it("hides the SSO link when OIDC is disabled", async () => {
-    stubFetch(() => authenticatedResponse(false), OIDC_PASSWORD_ONLY)
-    const client = newClient()
-    renderLogin(client)
-
-    await waitFor(() => expect(client.isFetching()).toBe(0))
+      await screen.findByRole("heading", { name: "Let's get started" })
+    ).toBeInTheDocument()
     expect(
-      screen.queryByRole("link", { name: "Sign in with SSO" })
-    ).toBeNull()
+      screen.getByText("Sign in or create an account with GitHub.")
+    ).toBeInTheDocument()
+    expect(
+      screen.getByText("New here? Your account is created automatically.")
+    ).toBeInTheDocument()
   })
 
-  it("links to GitHub sign-in when OIDC is enabled", async () => {
-    stubFetch(() => authenticatedResponse(false), OIDC_GITHUB_ONLY)
-    renderLogin(newClient())
+  it("links to GitHub sign-in when the provider is enabled", async () => {
+    const fetchMock = stubStatus(() => jsonResponse({ github_oauth_enabled: true, enabled: false }))
+    renderLogin()
 
     expect(
       await screen.findByRole("link", { name: "Continue with GitHub" })
-    ).toHaveAttribute("href", "/api/auth/oidc/login?idp=github")
-  })
-
-  it("disables GitHub sign-in when OIDC is not configured", async () => {
-    stubFetch(() => authenticatedResponse(false), OIDC_PASSWORD_ONLY)
-    const client = newClient()
-    renderLogin(client)
-
+    ).toHaveAttribute("href", "/api/auth/github/start")
     expect(
-      await screen.findByText("GitHub sign-in is not configured on this instance yet")
-    ).toBeInTheDocument()
-    expect(
-      screen.getByRole("button", { name: "Continue with GitHub" })
-    ).toBeDisabled()
-    await waitFor(() => expect(client.isFetching()).toBe(0))
-  })
-
-  it("offers a retry when the sign-in status request fails", async () => {
-    const fetchMock = stubFetch(
-      () => authenticatedResponse(false),
-      jsonResponse({ error: "Not found" }, { status: 404 })
-    )
-    renderLogin(newClient())
-
-    expect(
-      await screen.findByText("Sign-in status could not be loaded")
-    ).toBeInTheDocument()
-    const retry = screen.getByRole("button", { name: "Retry" })
-
-    const statusCalls = () =>
-      fetchMock.mock.calls.filter((call) =>
+      fetchMock.mock.calls.every((call) =>
         String(call[0]).includes("/api/auth/oidc/status")
-      ).length
-    expect(statusCalls()).toBe(1)
-    fireEvent.click(retry)
-    await waitFor(() => expect(statusCalls()).toBe(2))
-  })
-
-  it("shows the backend message when sign-in is rejected", async () => {
-    stubFetch(
-      (url) => {
-        if (url.includes("/api/auth/login")) {
-          return jsonResponse({ error: "Invalid email or password" }, { status: 401 })
-        }
-        return authenticatedResponse(false)
-      },
-      OIDC_PASSWORD_ONLY
-    )
-    renderLogin(newClient())
-
-    fireEvent.change(await screen.findByLabelText("Email"), {
-      target: { value: "owner@example.com" },
-    })
-    fireEvent.change(screen.getByLabelText("Password"), {
-      target: { value: "wrong-password" },
-    })
-    fireEvent.click(screen.getByRole("button", { name: "Sign in" }))
-
-    expect(await screen.findByText("Invalid email or password")).toBeInTheDocument()
-  })
-
-  it("shows the retry-after window when rate limited", async () => {
-    stubFetch(
-      (url) => {
-        if (url.includes("/api/auth/login")) {
-          return jsonResponse(
-            { error: "Too many attempts. Try again in 15 minutes." },
-            { status: 429, headers: { "Retry-After": "60" } }
-          )
-        }
-        return authenticatedResponse(false)
-      },
-      OIDC_PASSWORD_ONLY
-    )
-    renderLogin(newClient())
-
-    fireEvent.change(await screen.findByLabelText("Email"), {
-      target: { value: "owner@example.com" },
-    })
-    fireEvent.change(screen.getByLabelText("Password"), {
-      target: { value: "wrong-password" },
-    })
-    fireEvent.click(screen.getByRole("button", { name: "Sign in" }))
-
-    expect(
-      await screen.findByText(
-        "Too many attempts. Try again in 15 minutes. Please try again shortly."
       )
-    ).toBeInTheDocument()
-  })
-
-  it("associates field errors with their inputs", async () => {
-    stubFetch(() => authenticatedResponse(false), OIDC_PASSWORD_ONLY)
-    renderLogin(newClient())
-
-    fireEvent.click(await screen.findByRole("button", { name: "Sign in" }))
-
-    const email = screen.getByLabelText("Email")
-    const emailError = await screen.findByText("Enter a valid email address")
-    expect(email).toHaveAttribute("aria-describedby", "login-email-error")
-    expect(emailError).toHaveAttribute("id", "login-email-error")
-    expect(screen.getByLabelText("Password")).toHaveAttribute(
-      "aria-describedby",
-      "login-password-error"
-    )
-  })
-
-  it("returns to the intended route after signing in", async () => {
-    let authenticated = false
-    stubFetch(
-      (url) => {
-        if (url.includes("/api/auth/login")) {
-          authenticated = true
-          return jsonResponse({ user })
-        }
-        return authenticatedResponse(authenticated)
-      },
-      OIDC_PASSWORD_ONLY
-    )
-    renderLogin(newClient(), "/app/reviews")
-
-    fireEvent.change(await screen.findByLabelText("Email"), {
-      target: { value: "owner@example.com" },
-    })
-    fireEvent.change(screen.getByLabelText("Password"), {
-      target: { value: "correct-password" },
-    })
-    fireEvent.click(screen.getByRole("button", { name: "Sign in" }))
-
-    expect(await screen.findByText("reviews destination")).toBeInTheDocument()
-  })
-
-  it("shows the GitHub-only sign-in framing without a password form", async () => {
-    stubFetch(() => authenticatedResponse(false), OIDC_GITHUB_ONLY)
-    const client = newClient()
-    renderLogin(client)
-
-    expect(
-      await screen.findByRole("link", { name: "Continue with GitHub" })
-    ).toHaveAttribute("href", "/api/auth/oidc/login?idp=github")
-    expect(
-      screen.getByText("Sign in or sign up with GitHub")
-    ).toBeInTheDocument()
-
-    await waitFor(() => expect(client.isFetching()).toBe(0))
-    expect(screen.queryByLabelText("Email")).toBeNull()
-    expect(screen.queryByLabelText("Password")).toBeNull()
-    expect(screen.queryByText("or")).toBeNull()
-  })
-
-  it("keeps the password form when OIDC reports local password login enabled", async () => {
-    stubFetch(() => authenticatedResponse(false), OIDC_PASSWORD_ONLY)
-    renderLogin(newClient())
-
-    expect(await screen.findByLabelText("Email")).toBeInTheDocument()
-    expect(screen.getByLabelText("Password")).toBeInTheDocument()
-    expect(screen.getByText("or")).toBeInTheDocument()
-  })
-
-  it("hides the password form when OIDC reports local password login disabled", async () => {
-    stubFetch(() => authenticatedResponse(false), OIDC_NOTHING)
-    const client = newClient()
-    renderLogin(client)
-
-    await waitFor(() => expect(client.isFetching()).toBe(0))
-    expect(screen.queryByLabelText("Email")).toBeNull()
-    expect(screen.queryByLabelText("Password")).toBeNull()
-  })
-
-  it("renders the password form anonymously without an onboarding status call", async () => {
-    const fetchMock = stubFetch(
-      () => authenticatedResponse(false),
-      OIDC_PASSWORD_ONLY
-    )
-    renderLogin(newClient())
-
-    expect(await screen.findByLabelText("Email")).toBeInTheDocument()
+    ).toBe(true)
     expect(
       fetchMock.mock.calls.some((call) =>
         String(call[0]).includes("/api/onboarding/status")
@@ -298,28 +94,88 @@ describe("login route", () => {
     ).toBe(false)
   })
 
-  it("points at the missing configuration without password advice", async () => {
-    stubFetch(() => authenticatedResponse(false), OIDC_NOTHING)
-    renderLogin(newClient())
+  it("disables sign-in and explains when GitHub is not configured", async () => {
+    stubStatus(() => jsonResponse({ enabled: false }))
+    renderLogin()
 
-    const alert = await screen.findByRole("alert")
-    expect(alert).toHaveTextContent(
-      "GitHub sign-in is not configured on this instance yet"
+    const message = await screen.findByText(
+      "GitHub sign-in is not configured on this instance."
     )
-    expect(alert).not.toHaveTextContent(/password/i)
+    expect(message).toBeInTheDocument()
+    expect(
+      screen.getAllByText("GitHub sign-in is not configured on this instance.")
+    ).toHaveLength(1)
     expect(
       screen.getByRole("button", { name: "Continue with GitHub" })
     ).toBeDisabled()
-    expect(screen.queryByLabelText("Email")).toBeNull()
-    expect(screen.queryByLabelText("Password")).toBeNull()
+    expect(screen.queryByRole("link", { name: "Continue with GitHub" })).toBeNull()
   })
 
-  it("says the first GitHub sign-in creates the account", async () => {
-    stubFetch(() => authenticatedResponse(false), OIDC_PASSWORD_ONLY)
-    renderLogin(newClient())
+  it("disables sign-in with a plain message when the status request fails", async () => {
+    stubStatus(() => jsonResponse({ error: "boom" }, { status: 500 }))
+    renderLogin()
+
+    expect(await screen.findByText("Could not reach the server.")).toBeInTheDocument()
+    expect(
+      screen.getByRole("button", { name: "Continue with GitHub" })
+    ).toBeDisabled()
+    expect(screen.queryByRole("link", { name: "Continue with GitHub" })).toBeNull()
+    expect(screen.queryByRole("button", { name: "Retry" })).toBeNull()
+  })
+
+  it("keeps the button disabled while the status is loading", () => {
+    stubStatus(() => new Promise<Response>(() => {}))
+    renderLogin()
 
     expect(
-      await screen.findByText(/no separate signup form/)
-    ).toBeInTheDocument()
+      screen.getByRole("button", { name: "Continue with GitHub" })
+    ).toBeDisabled()
+    expect(screen.queryByText("Could not reach the server.")).toBeNull()
+    expect(
+      screen.queryByText("GitHub sign-in is not configured on this instance.")
+    ).toBeNull()
+  })
+
+  it("switches the theme class when the toggle is clicked", async () => {
+    stubStatus(() => jsonResponse({ github_oauth_enabled: true, enabled: false }))
+    renderLogin()
+
+    await waitFor(() =>
+      expect(document.documentElement).toHaveClass("light")
+    )
+    const toggle = screen.getByRole("button", { name: "Toggle theme" })
+
+    fireEvent.click(toggle)
+    await waitFor(() => expect(document.documentElement).toHaveClass("dark"))
+    expect(document.documentElement).not.toHaveClass("light")
+
+    fireEvent.click(toggle)
+    await waitFor(() => expect(document.documentElement).toHaveClass("light"))
+  })
+
+  it("links to the hosted legal pages", () => {
+    stubStatus(() => jsonResponse({ github_oauth_enabled: true, enabled: false }))
+    renderLogin()
+
+    expect(screen.getByRole("link", { name: "Terms of service" })).toHaveAttribute(
+      "href",
+      "https://codasaurus-oss.github.io/terms/"
+    )
+    expect(screen.getByRole("link", { name: "Privacy policy" })).toHaveAttribute(
+      "href",
+      "https://codasaurus-oss.github.io/privacy/"
+    )
+  })
+
+  it("offers no password form, separator or alert", async () => {
+    stubStatus(() => jsonResponse({ github_oauth_enabled: true, enabled: false }))
+    const client = renderLogin()
+
+    await waitFor(() => expect(client.isFetching()).toBe(0))
+    expect(screen.queryByLabelText("Email")).toBeNull()
+    expect(screen.queryByLabelText("Password")).toBeNull()
+    expect(screen.queryByRole("separator")).toBeNull()
+    expect(screen.queryByRole("alert")).toBeNull()
+    expect(screen.queryByText(/^or$/)).toBeNull()
   })
 })

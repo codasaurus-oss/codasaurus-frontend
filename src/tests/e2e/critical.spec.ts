@@ -102,18 +102,30 @@ async function mockApi(
 }
 
 const signInScenarios = [
-  { complete: true, name: "sign-in stores the session cookie and opens the dashboard" },
-  { complete: false, name: "an owner can sign in and recover incomplete setup from Settings" },
+  {
+    complete: true,
+    redirectTo: "/#/app/dashboard",
+    name: "sign-in stores the session cookie and opens the dashboard",
+  },
+  {
+    complete: false,
+    redirectTo: "/#/app/settings",
+    name: "an owner can sign in and recover incomplete setup from Settings",
+  },
 ]
-for (const { complete, name } of signInScenarios) {
+for (const { complete, redirectTo, name } of signInScenarios) {
   test(name, async ({ page, context }) => {
     let signedIn = false
     await mockApi(page, (method, path) => {
-      if (path === "/api/auth/login" && method === "POST") {
+      // The identity provider is mocked at the redirect the backend would send,
+      // so the browser stores the session cookie and reloads the app for real.
+      if (path === "/api/auth/github/start" && method === "GET") {
         signedIn = true
         return {
-          body: { user: owner },
+          status: 302,
+          body: {},
           headers: {
+            location: redirectTo,
             "set-cookie":
               "codasaurus_session=e2e-session; Path=/; HttpOnly; SameSite=Lax",
           },
@@ -123,7 +135,7 @@ for (const { complete, name } of signInScenarios) {
         return { body: signedIn ? authenticated : anonymous }
       }
       if (path === "/api/auth/oidc/status") {
-        return { body: { enabled: false, local_password_enabled: true } }
+        return { body: { github_oauth_enabled: true, enabled: false, provider: "github" } }
       }
       if (path === "/api/setup/status") {
         return { body: { ...setupComplete, complete, github: complete } }
@@ -143,9 +155,7 @@ for (const { complete, name } of signInScenarios) {
     }
     await expect(page).toHaveURL(/#\/login/)
 
-    await page.getByLabel("Email").fill("owner@example.com")
-    await page.getByLabel("Password").fill("correct-horse-battery")
-    await page.getByRole("button", { name: "Sign in" }).click()
+    await page.getByRole("link", { name: "Continue with GitHub" }).click()
 
     await expect(page).toHaveURL(complete ? /#\/app\/dashboard/ : /#\/app\/settings/)
     if (!complete) {
